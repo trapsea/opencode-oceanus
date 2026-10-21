@@ -1,6 +1,6 @@
 {
   "name": "opencode-oceanus",
-  "version": "1.0.6",
+  "version": "1.1.0",
   "description": "OpenCode v2 plugin that registers the Oceanus agent orchestrator and its specialist agents",
   "type": "module",
   "main": "dist/index.js",
@@ -50,8 +50,8 @@
     "url": "https://github.com/trapsea/opencode-oceanus/issues"
   },
   "dependencies": {
-    "@opencode/plugin": "2.0.10",
-    "@opencode/schema": "2.0.10"
+    "@opencode/plugin": "2.1.1",
+    "@opencode/schema": "2.1.1"
   },
   "peerDependencies": {
     "@opentui/solid": ">=0.5.10",
@@ -67,9 +67,11 @@
     }
   },
   "devDependencies": {
+    "@opencode/client": "2.1.1",
+    "@opentui/core": "^0.6.6",
+    "@opentui/solid": "^0.6.6",
     "@types/node": "^24.0.0",
     "bun-types": "^1.3.0",
-    "@opentui/solid": "^0.5.10",
     "solid-js": "^1.9.0",
     "typescript": "^7.0.0",
     "zod": "^4.4.3"

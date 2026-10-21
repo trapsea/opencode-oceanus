@@ -8,17 +8,40 @@
 
 | 项目 | 当前值 | 证据 |
 |---|---|---|
-| 插件包 | `opencode-oceanus@1.0.6` | `package.json:2-4` |
-| OpenCode 插件 API | `@opencode/plugin@2.0.10`，精确锁定 | `package.json`、`bun.lock` |
-| OpenCode schema | `@opencode/schema@2.0.10`，精确锁定 | `package.json`、`bun.lock` |
-| 正式版包族 | `@opencode/{plugin,schema}@2.0.10` 已核实；npm 最新 stable 为 2.0.18（2026-09-25 发布；plugin 2.0.15→2.0.16 与 2.0.17→2.0.18 dist 逐字节全等，2.0.16→2.0.17 唯一 plugin 新增为 TUI `ui.model` 域；schema 仅 `Shell.Info` 新增 optional `signal`；均不在本插件消费面，见下方 2.0.15 → 2.0.18 审查）；本机宿主已升级 `opencode v2.0.18` 并以 `dist` 目录加载隔离 serve（`features: server+tui`，插件 active、14 agent、12 skill）+ 会话内实测。旧 `@opencode-ai/*` 仍是 v1 线；CLI bin 双名 `opencode`（主）+ `opencode2`（别名）。 | npm tarball 与官方 tags（2026-09-25/28），详见 [`../opencode2/versions/changelog.md`](../opencode2/versions/changelog.md) 2.0.12 → 2.0.14、2.0.14 → 2.0.15 与 2.0.15 → 2.0.18 条目 |
+| 插件包 | `opencode-oceanus@1.1.0` | `package.json:2-4` |
+| OpenCode 插件 API | `@opencode/plugin@2.1.1`，精确锁定 | `package.json`、`bun.lock` |
+| OpenCode schema | `@opencode/schema@2.1.1`，精确锁定 | `package.json`、`bun.lock` |
+| OpenCode client（类型） | `@opencode/client@2.1.1`，显式 devDependency（仅 `tui.tsx` 的 `SessionStatus` 类型消费） | `package.json`、`bun.lock` |
+| 正式版包族 | `@opencode/{plugin,schema}@2.1.1` 已核实（npm `latest=2.1.1`，2026-10-20 发布；2.1.0 → 2.1.1 dist 逐字节全等）。本机宿主为 **`opencode v2.1.1`**，以 `dist` 目录加载插件：`/api/plugin` → `opencode-oceanus` active、`features={server:true,tui:true}`、`source.type=local`；`/api/agent` 14、`/api/skill` 12、`/api/plugin` 共 90（89 builtin + 1 local）。旧 `@opencode-ai/*` 仍是 v1 线；CLI bin 双名 `opencode`（主）+ `opencode2`（别名）。 | npm tarball 与 npm registry `time`/`dist-tags`，详见 [`../opencode2/versions/changelog.md`](../opencode2/versions/changelog.md) 2.0.18 → 2.1.1 条目与下方 2.0.18 → 2.1.1 审查 |
 | 实测宿主 | `@opencode/cli@2.0.5`：升级前发布包在 `skill.transform` 报 `SchemaError: Missing key at ["path"]`，宿主将插件标为 `failed`；修复后在隔离 Host 加载本仓库 `dist`，`/api/plugin` 返回 `opencode-oceanus: active`（server+tui），`/api/skill` 返回全部 10 个 Oceanus skills，均有 `path`。 | `~/.local/share/opencode/log/opencode.log`、隔离 `opencode serve` + `/api/{plugin,skill}`（2026-09-17） |
 | 2.0.3 → 2.0.5 类型面差异（对本插件） | `Skill.Info.location` → 必填 `path`【本插件受影响，已迁移】；`catalog` 拆为 `provider`/`model`、`Session.rename` → `update`、`Vcs.branches` → `Vcs.branch.list`、`PermissionDomain.rules` 移除、`websocket` → `transport`。其余均未被本插件消费。 | plugin/schema 2.0.3/2.0.5 tarball 全量 diff，见 [`../opencode2/versions/changelog.md`](../opencode2/versions/changelog.md) |
-| 可选 peer | `@opentui/solid >=0.5.10`、`solid-js >=1.9.0`、`zod ^4.0.0`；前两者 optional | `package.json:47-59`（对齐 `@opencode/plugin@2.0.3` peerDeps 的 `@opentui/* >=0.5.10`；正式版 plugin 另有 optional `@opencode/theme` 与 `@opentui/core`，本插件不消费不声明） |
+| 可选 peer | `@opentui/solid >=0.5.10`、`solid-js >=1.9.0`、`zod ^4.0.0`；前两者 optional | `package.json`（peer 下限保持 `>=0.5.10` 以兼容 2.0.x 宿主；2.1.x 宿主自带 `@opentui/* >=0.6.6`，满足该范围。devDep 已抬至 `^0.6.6` 用于编译实证；`@opentui/core@^0.6.6` 亦为显式 devDependency，仅 `ColorInput` 类型消费） |
 | 构建目标 | Bun build，Node/ESM；OpenCode plugin、schema、OpenTUI 和 Solid 外部化 | `package.json:25` |
 | 入口 | CLI `dist/index.js`，TUI `dist/tui.js` | `package.json:6-16` |
 
 锁定版本不是宿主版本号映射。升级时应同时检查 `package.json`、`bun.lock`、安装后的类型声明和真实 OpenCode Host，而不是只替换 beta 编号；**升 2.0 正式版需整体迁 `@opencode/*` 新 scope**（包坐标 + import 路径）。
+
+## 2.0.18 → 2.1.1 兼容性审查（2026-10-21）
+
+- 宿主 OpenCode 已升级到 **`opencode v2.1.1`**（npm `@opencode/{plugin,schema,client}` `latest` 同为 2.1.1，2026-10-20 发布）。覆盖 2.0.19 … 2.0.32、2.1.0、2.1.1 共 15 个 `dist` 的逐版全量 diff（版本归属见 [`../opencode2/versions/changelog.md`](../opencode2/versions/changelog.md) 的矩阵）：**零 breaking、零必需适配**。
+- plugin 侧区间内全部实质变化，均不在本插件消费面：
+  - 2.0.20/2.0.25 `IntegrationDomain.connection.status` 与 `external` 方法（本插件不注册 integration）；
+  - 2.0.22 `SessionDomain` 新增 `remove`/`compact`（新增能力，本插件未调用）；
+  - 2.0.23 `Keymap.layer(factory)` 语义收紧与 `DialogSelect.search/actions`（本插件 TUI 只用 `ui.slot`，不注册 keymap/dialog）；
+  - 2.0.25 `@opencode/plugin/runtime` 新导出 + `source.bun.js` 的 `provides()` 短路（宿主开始向插件注入 `@opencode/*` 运行时模块；本插件构建 external 的 `@opencode/plugin` 因此始终解析到宿主实现）；
+  - 2.0.28 `Context.credential`、2.0.29 `PermissionDomain.assert`（可选新能力，本插件未调用）；
+  - 2.1.0（官方 `Breaking changes`，PR #57260）provider 回放数据统一为 `native`：`SessionCompactionResult.providerState` → `native`、`SessionMessage.ProviderState` → `Native`、`providerContext` → `native.messages`、删除 `session.compacted` 事件、`Credential.Key.configuration` → `metadata`、compaction `recent` → `metadata.keepID`；同时 `SessionDomain` 新增 `list`、新增 `session.archived/unarchived`、事件 `data.sessionID` 统一位置。本插件 `src/` 对这些旧符号零命中，只读 `SessionHooks.prompt/retry`（形状未变）与自动更新触发事件名（全部仍存在），**无需改动**；
+- schema 侧唯一**配置级 breaking** 是 2.0.25 `config.policies.action` 由 `"provider.use" | "permission"` 改为 `"provider.use" | "tool.use" | "integration.use"`；本插件不读写 policies，零命中。其余为新增字段（`headerTimeout`/`encoding`、`Model.Capabilities.temperature`、`Project.Time.archived`、`experimental.todo`、`session.archived/unarchived`）与 `model-compatibility` 拆分。
+- 编译实证：本仓库全量 `src`（含 `tui.tsx`）在 `@opencode/{plugin,schema,client}@2.1.1` + `@opentui/solid@0.6.6` 下 `tsc --noEmit` 零错误；`bun test` 1006 pass / 0 fail；`bun run build` + `bun run check:dist` 通过。
+- 运行时实证：本机 `opencode v2.1.1` 服务（`~/.local/state/opencode/service.json`，内联 password）实测——`/api/info` → `{"version":"2.1.1","capabilities":{"persistentPty":true}}`；`/api/plugin` → 90 条（89 builtin + 1 local），本插件 `state.status="active"`、`features={server:true,tui:true}`；`/api/agent` → 14（9 插件 + 5 内置，无 build/plan）；`/api/skill` → 12（10 插件 + 2 内置）；OpenAPI 119 条路径含 `POST /api/plugin/check` 与 `POST /api/plugin/update`（后者行为与 2.0.x 一致：targets 不在 inventory 时 400）。
+- **TUI 侧栏显示问题（已修复，2026-10-21，两个独立原因）**：
+  1. `tui.tsx` 把 `context.theme.text`（宿主 `ResolvedTheme` 里是**颜色 token 组** `{ base, muted, faint, action, ... }`，不是颜色值）直接传给 `<text fg>`，并使用不存在的 `theme.textMuted`。2.0.x 宿主时代侧栏可正常渲染（历史实测），但 **OpenTUI 0.6.6（宿主 2.1.1）在创建元素时因非法 `fg` 中断整棵面板子树**，症状是侧栏完全空白（同一产物、同一代码，仅宿主/OpenTUI 版本不同）。修复：新增 `resolveThemeText()` 显式取 `text.base`/`text.muted`，兼容旧扁平形状（`text` 直接是颜色），并拒绝把 token 组/非颜色对象当 `fg`；`tui.test.ts` 的主题桩改为宿主真实形状并新增 3 个回归用例。真实 `opencode v2.1.1` + tmux 端到端复测：侧栏正确渲染 `Oceanus / preset / 9 个 agent + 模型`。
+  2. `renderPanel()` 曾用插件侧 solid 的 keyed `Show`（`dynamic()`）包裹整棵面板树；**`opencode v2.0.18` + OpenTUI 0.5.12 实测该 Show 被宿主渲染树消费为空子树**（静态构建同一 state 可正常渲染）。修复：渲染改为静态构建当前 state，刷新统一走宿主 slot 的 re-claim + `requestRender`，`observe` 把宿主 store 变化转成一次合并 flush；`bump`/`dynamic` 仅保留为兼容 API。修复后在 `opencode v2.1.1` 触发真实 run，`● sisyphus` 正常点亮并在结束后熄灭（验证刷新链路）。
+- **旧宿主回归（2026-10-21，`opencode v2.0.18`）**：用本仓库按 2.1.1 编译的 `dist` 在隔离 `opencode v2.0.18` serve 上实测——`/api/info` 版本 2.0.18；创建会话后 `/api/agent` = 14（9 插件 + 5 内置，build/plan 已被插件隐藏）、`/api/skill` = 12、`/api/command` = 6；2.0.18 TUI 进程内 tmux 捕获侧栏完整渲染（标题 / preset / 9 行 agent + 模型）。结论：**当前产物运行期兼容 2.0.18 与 2.1.1**。
+- 干净宿主实证（2026-10-21）：临时 `XDG_{STATE,DATA,CONFIG}_HOME` + 独立端口 `opencode2 serve`，全局 config 的 `plugins` 指向本仓库 `dist`。首次查询（插件尚未惰性加载）`/api/agent` = 7 且**含 `build`/`plan`**（复现 2.0.7 的纯内置观测，佐证 `draft.remove('build'/'plan')` 仍需保留）；创建会话触发加载后 `/api/agent` = 14（build/plan 已被插件隐藏）、`/api/skill` = 12、`/api/command` = 6（`init`/`review` + 本插件 4 命令），与主服务结论一致。该隔离模式下 `/api/plugin` inventory 返回空数组（宿主侧 inventory 未填充，内置项同样为空），因此以 agent/skill/command 注册面作为加载证据。
+- 兼容策略（同时兼容旧宿主）：编译基线抬到 2.1.1，但**运行期只使用 2.0.x 已存在的 API**；所有可选能力继续用 `typeof`/可选链探测。2.0.25 之前宿主由自身模块图解析 `@opencode/*`，2.0.25 起经 `provides()` 注入，两条路径都不使用插件 `node_modules` 内的宿主包副本，因此同一产物可运行于 2.0.10 … 2.1.1 宿主。
+- 依赖锁定决策：**升级并精确锁定 `@opencode/{plugin,schema}@2.1.1`**；新增显式 devDependency `@opencode/client@2.1.1`（此前经 `@opencode/plugin` 传递获得，属隐式依赖）；`@opentui/solid` devDep 抬至 `^0.6.6`，peer 下限保持 `>=0.5.10`。
+- 未采纳项（有意）：`permission.assert`、`credential.activate`、`session.list/remove/compact`、`ui.model`、`/api/plugin/check`、`ToolContext.signal` 的取消转发（长任务工具接入 `AbortSignal`）均无当前产品需求，不引入；后续接入时按运行时探测/可选参数写，避免抬高最低宿主版本。
 
 ## 2.0.15 → 2.0.18 兼容性审查（2026-09-28）
 
@@ -59,7 +82,7 @@
 ## 2026-09-20 审查修复记录
 
 - `/preset` 会话模型切换的 `#variant` 解析修复：原先手工 `slice(slash+1)` 会把 `provider/model#variant` 字符串中的 `#variant` 误并入 model id；现统一经宿主 `Model.Ref.parse` 语义解析（`src/config/presets.ts` 的 `resolveSessionModelRef`），与 `src/agents/index.ts` 的配置解析口径一致，并补齐数组对象项 variant 与优先级语义的单测。
-- 删除 `draft.remove('build'/'plan')` 兼容逻辑：宿主 2.0.3 起内置 agent 清单已无 build/plan（[`../opencode2/versions/changelog.md`](../opencode2/versions/changelog.md)），在 `@opencode/*@2.0.10` 精确锁定下为死代码。
+- 更正：`draft.remove('build'/'plan')` **保留**（此前记录称其为死代码）。2.0.7 观测显示纯内置状态下 `/api/agent` 可能重新出现 `build`/`plan`（见 [`../opencode2/10-builtin-inventory.md`](../opencode2/10-builtin-inventory.md)），该分支是面向旧宿主的防御性隐藏；2.1.1 实测无这两个 agent，执行时为空操作，无副作用。
 - 配置 schema 补齐 `tools.clipboard_image` / `tools.oceanus_config_generate` 与 `hooks.image_materializer` / `hooks.image_error_hint`：此前结构化写法会被 `.strict()` 拒绝，进而使整份配置在 loader 侧失效回落全默认，与 hooks/tools 实际查询的键不一致（README 已先行文档化这些键）。
 - preset-watcher 注册 cleanup 后 `hasCleanup` 置 true：无其他 cleanup 来源时 `runSetup` 也会向宿主返回 cleanup，卸载/重载时可释放 2s 轮询与 fs.watch。
 - 文档台账同步：直接工具数为 5（非 9）、版本基线统一 2.0.10、`src/*.ts` 行号引用改为符号引用（行号随代码演进漂移，符号引用更稳定）。
@@ -128,7 +151,7 @@
 
 - 真实 Host 中 `session.active`、`interrupt`、skill draft 形态、CLI/TUI 加载字段的最终行为。
 - 真实 Host 是否接受图片 `prompt` / `retry` hook 名称，以及 `/builtin/...` skill location 是否要求可直接访问的物理文件。
-- 兼容链路（截至 2026-09-28）：beta-18743 类型面 → beta-19271 零 breaking → beta-19507/2.0.0（session hooks 重构，本插件未消费面）→ 2.0.3（隔离 serve 实测，2026-09-14）→ 2.0.10（tarball 静态审查，2026-09-20）→ 2.0.12（会话内实测插件 active，2026-09-22）→ 2.0.14（编译实证 + 隔离 serve API 级实测插件 active + 会话内实测，2026-09-23）→ 2.0.15（tarball 全量 diff + 编译实证 + 隔离 serve + 会话内实测，2026-09-24）→ 2.0.18（四版 tarball 全量 diff + 编译实证 + 隔离 serve（`dist` 目录，`server+tui`）+ 会话内实测，2026-09-28）。**待复测**：TUI 侧栏（`tui.js`）渲染与图片 hook 的端到端运行时行为（serve 实测覆盖注册面与 `features.tui` 声明，未覆盖 TUI 进程内渲染）。
+- 兼容链路（截至 2026-10-21）：beta-18743 类型面 → beta-19271 零 breaking → beta-19507/2.0.0（session hooks 重构，本插件未消费面）→ 2.0.3（隔离 serve 实测，2026-09-14）→ 2.0.10（tarball 静态审查，2026-09-20）→ 2.0.12（会话内实测插件 active，2026-09-22）→ 2.0.14（编译实证 + 隔离 serve API 级实测插件 active + 会话内实测，2026-09-23）→ 2.0.15（tarball 全量 diff + 编译实证 + 隔离 serve + 会话内实测，2026-09-24）→ 2.0.18（四版 tarball 全量 diff + 编译实证 + 隔离 serve（`dist` 目录，`server+tui`）+ 会话内实测，2026-09-28）→ 2.1.1（15 版逐版 tarball diff + 编译实证（plugin/schema/client 2.1.1 + opentui 0.6.6）+ `opencode v2.1.1` 真实服务端实测，2026-10-21）。**TUI 侧栏（`tui.js`）渲染已在 `opencode v2.0.18` 与 `v2.1.1` 双宿主进程内实测**（tmux 捕获：侧栏标题、preset、9 agent 行与模型名正常；2.1.1 另验证 running 标记刷新；见上方 2.0.18 → 2.1.1 审查）。**待复测**：图片 hook（`session.prompt` 附件物化）、`session.retry` 提示的端到端行为，以及 2.0.19–2.0.32 中间版本。
 
 ## 升级检查清单
 

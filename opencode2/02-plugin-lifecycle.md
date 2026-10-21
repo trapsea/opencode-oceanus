@@ -1,6 +1,6 @@
 # 插件生命周期与入口
 
-> 版本基线：`@opencode/plugin@2.0.3`（GA；`Plugin` 接口与 beta-19271 逐字节一致——归一化 diff 证据见 `versions/changelog.md` 2.0.3 条目）
+> 版本基线：`@opencode/plugin@2.1.1`（本文档事实已在 2.1.1 复核；`Plugin`/`Plugin.define` 在 beta-19271 → 2.1.1 区间未变，历史证据见 `versions/changelog.md`）
 > 证据源：npm tarball 类型声明（`dist/promise/plugin.d.ts`、`dist/effect/plugin.d.ts`、`dist/tui/*.d.ts`、`dist/app.d.ts`、`dist/options.d.ts`）；schema `dist/plugin.d.ts`；宿主行为实测 `opencode2 v0.0.0-beta-18721` 与 `@opencode/cli@2.0.3`（2026-09-14 隔离 serve）；官方 V2 文档 opencode.ai/v2/docs/build/plugins。
 > **2.0 变化**：插件 API 面零变化（`Plugin.define`/入口/生命周期不变）；差异在包坐标（`@opencode-ai/plugin` → `@opencode/plugin`）与配置发现细节（见 §3.2）。
 
@@ -16,10 +16,12 @@
 
 （beta 时代为 `@opencode-ai/plugin` 同构三入口；2.0 仅 scope 迁移。）
 
+**2.0.25 新增第四个子路径导出 `@opencode/plugin/runtime`**（`provides`/`ensurePluginRuntime`/`loadRuntimeModules`/`resolveHostPackageRoots`/`createForeignPackageFilter` 等）：用于宿主动态向插件提供 `@opencode/*` 运行时模块；`source.bun.js` 在解析插件 import 前先判断 `provides(specifier)`，命中即跳过 Bun 解析。它不是插件入口，插件作者通常不直接消费。
+
 ### 1.1 主入口（promise，最常用）
 
 ```ts
-import { Plugin } from "@opencode-ai/plugin"
+import { Plugin } from "@opencode/plugin"
 
 export const myPlugin = Plugin.define({
   id: "my-plugin",

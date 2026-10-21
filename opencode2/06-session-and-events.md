@@ -1,6 +1,6 @@
 # Session / Generate / Event / RPC 域
 
-> 版本基线：`@opencode/plugin@2.0.3` + schema 2.0.3（GA）；宿主实测基线 `@opencode/cli@2.0.3`
+> 版本基线：`@opencode/plugin@2.1.1` + schema 2.1.1；宿主实测基线 `opencode v2.1.1`（2026-10-21）。2.0.3 之后的增量为 `SessionDomain` 暴露 `remove/compact`（2.0.22）与 `list`（2.1.0）、`SessionCompactionResult.native`（2.1.0，属官方声明的 breaking）、`session.archived/unarchived` 事件与事件 `data.sessionID` 统一（2.1.0）。
 > 证据源：tarball `promise/{session,rpc}.d.ts`（2.0.3，与 beta-19507 一致；session hooks 重构落在 beta-19271→19507 段，见 `versions/changelog.md`）；`GenerateApi`/`EventApi` 经 client 包类型；宿主 `/api/*` 路由实测（beta-18721 二进制 + 2.0.3 serve）。
 > **2.0 变化**：`SessionHooks` 新增 `compaction`/`generate`/`title`；`SessionContext` 拆出 `SessionRequest` 基类，`generation`/`providerOptions` 合并为 `options`【breaking（类型面）】；schema 侧新增会话级 `permissions` 与事件 `session.permissions.updated`。
 
@@ -8,14 +8,14 @@
 
 ```ts
 type SessionDomain = Pick<SessionApi,
-  "create" | "get" | "switchAgent" | "switchModel" | "prompt" | "generate"
-  | "command" | "synthetic" | "interrupt" | "rename" | "move" | "wait" | "context"
+  "list" | "create" | "get" | "remove" | "switchAgent" | "switchModel" | "prompt" | "generate"
+  | "command" | "compact" | "synthetic" | "interrupt" | "update" | "move" | "wait" | "context"
 > & {
   readonly hook: ModelHooks<SessionHooks>
 }
 ```
 
-- `"move"` 为 beta-18721 新增（会话移动/归属变更）。
+- `"update"` 为 2.0.5 起（`Session.rename` 更名）；`"move"` 为 beta-18721 新增（会话移动/归属变更）；`"remove"`/`"compact"` 为 **2.0.22 新增**（删除、显式压缩），`"list"` 为 **2.1.0 新增**（分页列表）。
 - **未暴露 `active`**：插件域拿不到"当前活跃会话"（HTTP API 有 `/api/session/active` 路由，域层未映射）——依赖该能力的插件需走 `ctx.event` 订阅或探测降级（本仓库 `src/runtime/` 同款结论）。
 - `prompt`/`generate`/`command`/`synthetic` 构成会话驱动面；`interrupt` 中断；`wait` 等待终态；`context` 拉取会话上下文。
 - 官方 V2 文档口径：子会话创建时继承会话级权限规则（见 §4）。
@@ -71,7 +71,8 @@ interface SessionContext extends SessionRequest {
 }
 interface SessionCompactionResult {
   summary: string
-  providerState?: SessionMessage.ProviderState
+  /** `native.messages` 设置时必须为 provider replacement window；它将替代 `summary` 回放。 */
+  native?: SessionMessage.Native        // 2.1.0 起由 `providerState` 改名（同形 Record<string, unknown>）
   metadata?: Record<string, unknown>
   tokens?: TokenUsage.Info
 }
@@ -144,6 +145,7 @@ interface EventDomain extends Pick<EventApi, "subscribe"> {}
 - **2.0.7**：`session.step.started` 事件新增 required `started: Int`（"Request dispatch time, before waiting for provider output."；运行时 schema 为 `NonNegativeInt`）——step 耗时统计口径从事件时间戳改为请求分发时间（client `solid/data.js` 同步改用 `event.data.started`）。事件构造方需提供该字段；只读消费方不受影响。注意 shell 两事件的 `data.time.started: Finite` 为 2.0.5 起既有，2.0.7 未变。
 - **2.0.15**：新事件 `session.metadata.updated`（`MetadataUpdated`，durable 事件；`session-event.d.ts`/`event-manifest.d.ts` 登记）——载荷 `data: { sessionID, metadata: Record<String, Json> }`；`session-metadata.d.ts` 的 `SessionMetadata` JSDoc 同步由 "durable from creation" 改为 "durable"，继承语义由 "inherit the parent's metadata" 改为 "inherit the parent's **current** metadata"，即 session metadata 由「创建时固化」升级为「运行时可更新并广播变更」（commit `5c53cfc342 feat(session): allow metadata updates (#50025)`）。
 - **2.0.17**：shell 事件载荷的 `Shell.Info`（schema `shell.d.ts`）在 `pid?`/`exit?` 之后新增 optional `signal: String`——shell 命令被信号终止时记录信号名（commit `e22c1622e0 fix(core): report shell commands killed by a signal (#51145)`）；`session-event.d.ts`/`event-manifest.d.ts` 内联副本同步（`ShellCreated`/`ShellExited`/`ShellDeleted` 的 `data`）。**2.0.15 → 2.0.18 区间无新增/删除事件**（与 2.0.15 条目不同，`V2Event` 联合成员数不变）。本插件未消费 `Shell.Info`。
+- **2.1.0（官方 `Breaking changes`）**：新增 durable 事件 **`session.archived` / `session.unarchived`**；**删除 `session.compacted`**（改用 `session.compaction.started` / `session.compaction.ended`）；`providerContext` 字段移除，native compaction 的替换窗口统一为 `native.messages`；`SessionMessage.ProviderState` → `SessionMessage.Native`；compaction 的 `recent` → `metadata.keepID`。`session.created`、`session.agent.selected` 等事件的 `data` 统一携带 `sessionID`（此前在外层），读取方优先取 `data.sessionID` 并保留外层兜底。原 `session-compaction-event.d.ts` / `session-provider-context.d.ts` 两个独立 schema 文件被移除（内容并入 `session-event`/`session-message`）。本插件自动更新的触发事件名（`session.created`/`session.execution.started`/`session.inbox.enqueued`）全部仍存在，事件读取已兼容 `properties.info` 与 `data` 两种载荷，无需改动。
 
 ## 5. RpcDomain（beta-18721 全新）
 
@@ -177,4 +179,8 @@ interface RpcDomain extends RpcApi<Pick<RpcCallOptions, "signal"> & { location?:
 | SessionDomain 增加 "move" | 18721 新增 |
 | SessionDomain.active | 至 2.0.3 均未暴露（HTTP 有路由） |
 | RpcDomain | 18721 新增，至 2.0.3 无变化 |
-| SessionDomain 其余方法面 | 无变化 |
+| SessionDomain 显式 `rename` → `update` | 2.0.5 breaking（本插件未调用） |
+| SessionDomain 增加 `remove` / `compact` / `list` | 2.0.22（前两者）/ 2.1.0（list） |
+| `SessionCompactionResult.providerState` → `native` | 2.1.0 起改名（官方声明的 breaking，本插件不消费） |
+| 事件 `data.sessionID` 位置 + `session.archived/unarchived` | 2.1.0 调整/新增 |
+| SessionDomain 其余方法面 | 至 2.1.1 无变化 |

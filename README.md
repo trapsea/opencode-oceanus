@@ -11,7 +11,7 @@ Oceanus 不只是增加一个聊天 Agent：它提供从代码侦察、外部资
 ## 快速开始
 
 ```bash
-# 1. 前置：OpenCode 2.0+（@opencode/cli ≥ 2.0.10）
+# 1. 前置：OpenCode 2.0+（@opencode/cli ≥ 2.0.10；已实测至 2.1.1）
 npm install -g @opencode/cli
 ```
 
@@ -31,7 +31,8 @@ npm install -g @opencode/cli
 ## 兼容性
 
 - 需要 **OpenCode 2.0+**（`@opencode/cli` ≥ 2.0.10，安装：`npm install -g @opencode/cli`）
-- 依赖 `@opencode/plugin@2.0.10` + `@opencode/schema@2.0.10`（精确锁定；2.0 起包族已迁 `@opencode/*` 新 scope，旧 `@opencode-ai/*` 无 2.x 版本。已核实至 `opencode v2.0.18` 宿主：四版 tarball 全量 diff + 编译实证 + 隔离 serve（`dist` 目录，server+tui）+ 会话内实测插件 active，零适配项——详见 `docs/opencode-v2-compatibility.md`）
+- 依赖 `@opencode/plugin@2.1.1` + `@opencode/schema@2.1.1`（精确锁定；2.0 起包族已迁 `@opencode/*` 新 scope，旧 `@opencode-ai/*` 无 2.x 版本。已核实至 **`opencode v2.1.1`** 宿主：15 版逐版 tarball diff + 编译实证（含 `@opentui/solid@0.6.6`）+ `opencode v2.1.1` 真实服务端实测（插件 active、`features={server,tui}`、14 agent、12 skill），零必需适配——详见 `docs/opencode-v2-compatibility.md`）
+- 运行期兼容 **`opencode v2.0.10` … `v2.1.1`**：编译基线抬到 2.1.1，但只使用 2.0.x 已存在的宿主 API，所有可选能力经 `typeof`/可选链探测；同一构建产物可直接运行于新旧宿主
 - 入口为 v2 的 `Plugin.define({ id, setup })`，通过 `ctx.agent.transform` 注册 agent
 - beta-18743 API 面在 2.0.3 宿主实测零回归（注册链路 + MCP connected）；详见 [`docs/opencode-v2-compatibility.md`](docs/opencode-v2-compatibility.md)
 

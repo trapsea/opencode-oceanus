@@ -2,6 +2,7 @@ import { Plugin } from '@opencode/plugin/tui';
 import type { SessionStatus as EventSessionStatus } from '@opencode/client';
 import type { Context } from '@opencode/plugin/tui/plugin';
 import type { JSX } from '@opentui/solid';
+import type { ColorInput } from '@opentui/core';
 import { watch } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { ALL_AGENT_NAMES, AGENT_ALIASES } from './config/constants';
@@ -400,10 +401,12 @@ export function getRows(context: Context, sessionID: string, localStatuses: Map<
  * 重绘，不会重跑组件函数。因此"普通可变状态 + requestRender"不再触发面板
  * 重算（表现为 ● 活跃标记长期滞留，切会话/侧栏重挂载才刷新）。
  *
- * 现行机制：宿主插件运行时把 `solid-js`/`@opentui/solid` 别名到宿主自身
- * 实例，插件的信号与宿主共享同一 reactive graph。事件合并刷新时递增 tick
- * 信号，keyed Show 的 when getter 读取 tick 建立依赖，tick 变化即整树重建。
- * 旧宿主/测试环境无 solid-js 时 fail-open 回退为纯 requestRender 模式。
+ * 现行机制（跨 2.0.18 / 2.1.1 验证）：渲染一律**静态构建**当前 state，刷新走
+ * 宿主 slot 的 re-claim（每次 flush 用新 claim 对象重挂载）+ requestRender；
+ * 宿主 store 变化由 reactivity.observe 转成一次合并 flush。曾用插件侧 solid
+ * 的 keyed Show（`dynamic()`）包裹整树，但 2.0.18 + OpenTUI 0.5.12 下该 Show
+ * 被宿主渲染树消费为空子树（侧栏空白），故不再用于渲染；`bump`/`dynamic`
+ * 仅保留为兼容 API。
  */
 interface PanelState {
   /** 最近一次 render 的 sessionID（事件过滤用，render 入口更新）。 */
@@ -522,7 +525,7 @@ export async function loadPanelReactivity(injected?: SolidModuleSurface): Promis
       console.debug('[oceanus-tui] panel reactivity 候选被自检拒绝（无响应式，疑似 server 构建）:', source);
       continue;
     }
-    // tick 从 1 起：keyed Show 的 when 为 falsy 时不渲染 children。
+    // tick 从 1 起：保留给 `dynamic()` 兼容 API（当前渲染不消费）。
     const [readTick, writeTick] = solid.createSignal(1);
     // β'：宿主 store 驱动刷新的 effect 工厂——必须用同一实例创建，跨
     // graph 的 effect 读宿主 store 不建立依赖（沙箱实验实锤）。
@@ -946,6 +949,8 @@ function wirePanel(context: Context, reactivity?: PanelReactivity, reSlot?: () =
       return;
     }
     state.reactivity?.bump();
+    // 静态构建下 bump 不再驱动 Show 重建；把 store 变化转成一次合并刷新。
+    scheduleFlush();
   });
 
   panelStateOf.set(context, state);
@@ -1015,11 +1020,39 @@ function listSessionFamily(context: Context, sessionID: string): string[] {
 }
 
 /**
+ * 解析 TUI 主题的正文色。
+ *
+ * 宿主 `ResolvedTheme` 的 `text` 是 **token 组**（`{ base, muted, faint, action, ... }`），
+ * 不是颜色值：`flat` 形状（`text` 直接是颜色）只在早期 beta/测试桩中出现。
+ * 若把 token 组对象直接传给 `<text fg>`，OpenTUI 0.6.6（宿主 2.1.1）会在创建
+ * 元素时终止整棵面板子树，表现为侧栏空白（2.0.x 宿主上同一写法可正常显示）。
+ * 因此这里显式取 `text.base` / `text.muted`，并兼容旧扁平形状。
+ */
+export function resolveThemeText(theme: unknown): { base: ColorInput | undefined; muted: ColorInput | undefined } {
+  const isColor = (value: unknown): value is ColorInput =>
+    typeof value === 'string' ||
+    (typeof value === 'object' && value !== null && (value as { buffer?: unknown }).buffer instanceof Uint16Array);
+  const text = (theme as { text?: unknown } | undefined)?.text;
+  if (typeof text === 'string') {
+    return { base: text, muted: text };
+  }
+  if (text && typeof text === 'object') {
+    const group = text as { base?: unknown; muted?: unknown };
+    return {
+      base: isColor(group.base) ? group.base : undefined,
+      muted: isColor(group.muted) ? group.muted : undefined,
+    };
+  }
+  return { base: undefined, muted: undefined };
+}
+
+/**
  * 静态 JSX 构建：读取最新状态重建整棵树（无表达式级响应式——Bun 的 TSX
  * 转换急切求值 props/children，响应式由 PanelReactivity 的 keyed Show 承担）。
  */
 function buildPanelTree(context: Context, state: PanelState): JSX.Element {
   const theme = context.theme;
+  const textColor = resolveThemeText(theme);
   const rows = getRows(
     context,
     state.sessionID,
@@ -1046,7 +1079,7 @@ function buildPanelTree(context: Context, state: PanelState): JSX.Element {
       >
         <text fg={SIDEBAR_ACCENT}><b>Oceanus</b></text>
         {state.presetName ? (
-          <text fg={theme.textMuted}>{state.presetName}</text>
+          <text fg={textColor.muted}>{state.presetName}</text>
         ) : (
           <text>&nbsp;</text>
         )}
@@ -1058,20 +1091,20 @@ function buildPanelTree(context: Context, state: PanelState): JSX.Element {
             const resolved = resolveDisplayModel(row.model, state.recalls[row.id]);
             return (
               <box flexDirection="row" justifyContent="space-between" gap={1}>
-                <text fg={row.active ? theme.text : theme.textMuted} flexShrink={0}>
-                  <span style={{ fg: row.color ?? (row.mode === 'primary' ? SIDEBAR_ACCENT : theme.textMuted) }}>
+                <text fg={row.active ? textColor.base : textColor.muted} flexShrink={0}>
+                  <span style={{ fg: row.color ?? (row.mode === 'primary' ? SIDEBAR_ACCENT : textColor.muted) }}>
                     {row.active ? '●' : '○'}
                   </span>{' '}
                   {row.name}
                 </text>
-                <text fg={(row.model || resolved.recalled) ? theme.text : theme.textMuted}>
+                <text fg={(row.model || resolved.recalled) ? textColor.base : textColor.muted}>
                   {resolved.recalled ? '*' : ''}{resolved.display}
                 </text>
               </box>
             );
           })
         ) : (
-          <text fg={theme.textMuted}>agent registry 同步中…</text>
+          <text fg={textColor.muted}>agent registry 同步中…</text>
         )}
       </box>
     </box>
@@ -1083,8 +1116,13 @@ function buildPanelTree(context: Context, state: PanelState): JSX.Element {
  * 否则直接静态构建（旧宿主回退，依赖 requestRender 触发的重挂载路径）。
  */
 function renderPanel(context: Context, state: PanelState): JSX.Element {
-  const build = () => buildPanelTree(context, state);
-  return state.reactivity ? state.reactivity.dynamic(build) : build();
+  // 跨版本兼容：**不要**用插件侧 solid 的 keyed Show 包裹面板树。
+  // 2.0.18 实测（OpenTUI 0.5.12 + 插件侧 solid 0.6.6）：`dynamic()` 产出的
+  // Show 由宿主渲染树消费时整棵子树为空（栏位空白），而同一 state 静态构建
+  // 可正常渲染。刷新统一走 re-claim（宿主 slot 通路）+ requestRender，两条
+  // 路径在 2.0.18 / 2.1.1 均验证可用；reactivity.observe 仍用于把宿主 store
+  // 变化转成一次合并刷新。
+  return buildPanelTree(context, state);
 }
 
 export async function setup(context: Context) {

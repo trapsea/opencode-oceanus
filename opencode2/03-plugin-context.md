@@ -1,6 +1,6 @@
 # Plugin Context 域速查
 
-> 版本基线：`@opencode/plugin@2.0.3`（GA；`Context` 域面与 beta-19271 逐字节一致，归一化 diff 证据见 `versions/changelog.md`——唯一例外为 `PermissionDomain` 新增 `rules`（beta-19507 落地））
+> 版本基线：`@opencode/plugin@2.1.1`（2026-10-21 复核；2.0.3 之后的域面增量为 `credential`、`provider`/`model`（由 `catalog` 拆分）、`SessionDomain` 扩容与 `PermissionDomain.assert`，均见 §3 与 `versions/changelog.md`）
 > 证据源：npm tarball 类型声明全量（2.0.3）；`Registration` 原语见 `dist/promise/registration.d.ts`。
 > 命名注意：beta-19242 起 `*Draft` 全部更名 `*Editor`（方法签名不变）；下表已用 Editor 命名。
 
@@ -13,15 +13,17 @@ export interface Context {
   readonly options: PluginOptions                     // 插件自定义配置（Record<string, any>）
   readonly agent: AgentDomain
   readonly aisdk: AISDKDomain
-  readonly catalog: CatalogDomain
   readonly command: CommandDomain
+  readonly credential: { activate(...): Promise<unknown> }   // 2.0.28 新增（Pick<CredentialApi, "activate">）
   readonly event: EventDomain
   readonly experimental: { terminal: ... }            // persistentPty read（实验）
   readonly integration: IntegrationDomain
   readonly mcp: MCPDomain
   readonly generate: GenerateApi                      // 直接生成能力
+  readonly model: ModelDomain                         // 2.0.5 起由 catalog 拆分
   readonly permission: PermissionDomain
   readonly plugin: Pick<PluginApi, "list">            // beta-19242 收窄
+  readonly provider: ProviderDomain                   // 2.0.5 起由 catalog 拆分
   readonly reference: ReferenceDomain
   readonly rpc: RpcDomain                             // beta-18721 新增
   readonly session: SessionDomain
@@ -62,23 +64,25 @@ interface ModelHookOptions { providerID?: string }    // 限定单一 provider
 | `agent` | 增删改 agent、设默认 | `AgentEditor`：`list/get/default(id)/update(id,fn)/remove(id)` | ✅ | 04 |
 | `skill` | 注册 skill | `SkillEditor`：`list/get/add(Skill.Info)/update(id,fn)/remove(id)` | ✅ | 04 |
 | `command` | 注册 slash 命令 | `CommandEditor`：`add({name, description?, execute})`；执行收 `CommandInvocation{sessionID, prompt: PromptInput.Prompt, delivery: SessionInbox.Delivery}`（官方 V2 文档：delivery 含 `"steer"|"queue"`） | ✅ | 04 |
-| `catalog` | provider/model 目录与默认模型 | `CatalogEditor.provider.{list/get/update/remove}`、`CatalogEditor.model.{get/update/remove/default.{get,set}}` | ✅ | 04 |
+| `provider` | provider 目录与覆盖 | `ProviderEditor`：`list/get/update/remove` + 模板/连接（2.0.5 起独立域） | ✅ | 04 |
+| `model` | model 目录与默认模型 | `ModelEditor`：`list(providerID?)/get/update/remove` + `default.{get,set}` + `provider.{list,get}` | ✅ | 04 |
 | `tool` | 注册/改写工具 + 工具 hook | `ToolEditor`：`list/get/add/update(id,fn)/remove(id)` + `namespace(Tool.Namespace)`（beta-19242 新增）；`hook("execute.before"/"execute.after")` | ✅ | 05 |
-| `session` | 会话操作 + 会话 hook | `Pick<SessionApi, "create"/"get"/"switchAgent"/"switchModel"/"prompt"/"generate"/"command"/"synthetic"/"interrupt"/"rename"/"move"/"wait"/"context">` + `hook`：`prompt/context/compaction/generate/title/model.request/http.request/http.response/retry`（compaction/generate/title 为 beta-19507 落地） | — | 06 |
+| `session` | 会话操作 + 会话 hook | `Pick<SessionApi, "list"/"create"/"get"/"remove"/"switchAgent"/"switchModel"/"prompt"/"generate"/"command"/"compact"/"synthetic"/"interrupt"/"update"/"move"/"wait"/"context">`（`remove`/`compact` 为 2.0.22 新增，`list` 为 2.1.0 新增）+ `hook`：`prompt/context/compaction/generate/title/model.request/http.request/http.response/experimental.ws.*/retry` | — | 06 |
 | `event` | 全局事件订阅 | `Pick<EventApi, "subscribe">` | — | 06 |
 | `rpc` | 注册 RPC 端口（server↔TUI 通信） | `register(definition, handlers)` → `{dispose, events.emit}` | — | 06 |
 | `generate` | 直接调 LLM 生成 | `GenerateApi` | — | 06 |
 | `mcp` | 注入 MCP server 配置 | `MCPEditor`：`list/get/set(name,config)/update/remove`；`Pick<McpApi,"list">` | ✅ | 07 |
-| `permission` | 权限决策 hook | `hook("evaluate")`；`Pick<PermissionApi,"list"/"get"/"reply"/"rules">`（`rules` 为 beta-19507 新增，读当前权限规则集） | — | 07 |
+| `permission` | 权限决策 hook | `hook("evaluate")`；`Pick<PermissionApi,"list"/"get"/"reply"/"rules">`（`rules` 为 beta-19507 新增）；`assert(AssertInput)` 为 2.0.29 新增（评估+必要时弹窗等待） | — | 07 |
 | `storage` | 插件持久化 KV | `get/set/remove/scan`（JSON 值） | — | 07 |
-| `vcs` | git 集成 | `VcsEditor`：`info/status/diff/branches/base?` + `add(VcsDefinition)/default.{get,set}` | ✅ | 07 |
+| `vcs` | git 集成 | `VcsEditor`：`info/status/diff/branches/base?` + `add(VcsDefinition)/default.{get,set}`；`VcsDefinition.init?` 为 2.0.23 新增（域上不再暴露 `init`） | ✅ | 07 |
 | `shell` | shell 执行 hook | `hook("create.before")`：改写 command/cwd/timeout/shell/env | — | 07 |
 | `websearch` | 注册搜索 provider | `WebSearchEditor`：`add({id,name,execute})`、`default.{get,set}`（`set(false)` 禁用） | ✅ | 07 |
 | `reference` | 注册文件引用别名 | `ReferenceEditor`：`add(name, local/git source)/remove/list` | ✅ | 07 |
-| `integration` | 第三方集成（OAuth/key/env/command） | `IntegrationEditor` + `method.update(IntegrationMethodRegistration)`、`connection.{active,resolve}` | ✅ | 07 |
+| `integration` | 第三方集成（OAuth/key/env/command/external） | `IntegrationEditor` + `method.update(IntegrationMethodRegistration)`、`connection.{active,resolve,status}`（`status` 2.0.25；`external` 方法 2.0.25） | ✅ | 07 |
 | `aisdk` | AI SDK 适配 hook | `ModelHooks<AISDKHooks>`：`sdk`（换 SDK 实例）、`language`（换 LanguageModelV3） | — | 07 |
 | `worktree` | 自定义 worktree 策略 | `WorktreeEditor.add(WorktreeDefinition)`（create/remove/list + AbortSignal）；后注册者成为默认 | — | 07 |
 | `plugin` | 插件自身 | `Pick<PluginApi, "list">`（beta-19242 收窄：不能经 ctx 安装/更新插件） | — | 02 |
+| `credential` | 凭证激活 | `Pick<CredentialApi, "activate">`（2.0.28） | — | 07 |
 | `experimental` | 实验能力 | `terminal`：`OpenCodeClient["experimental"]["persistentPty"]` 的 `read` | — | 07 |
 
 ## 4. 域的四种形态
@@ -98,4 +102,7 @@ interface ModelHookOptions { providerID?: string }    // 限定单一 provider
 | `Context.plugin` | beta-19242 收窄为 `Pick<PluginApi, "list">` |
 | `PermissionDomain.rules` | beta-19507（GA 线）新增 |
 | `ModelHooks` 第三参约束 | beta-18721 收紧：仅含 `model` 字段的 hook 接受 `ModelHookOptions` |
-| 其余域结构 | beta-18721 → 2.0.3 逐字节一致（归一化 diff，见 changelog） |
+| `Context.credential` | 2.0.28 新增（`Pick<CredentialApi, "activate">`） |
+| `PermissionDomain.assert` | 2.0.29 新增（`AssertInput` 见根级 `permission.d.ts`） |
+| `catalog` → `provider` + `model` | 2.0.5 breaking（旧 `catalog` 域名不再存在） |
+| 其余域结构 | beta-18721 → 2.1.1 无签名变化（`SessionDomain` Pick 集合扩为 2.1.0 形态） |

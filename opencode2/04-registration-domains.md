@@ -1,6 +1,6 @@
-# 注册类域：Agent / Skill / Command / Catalog
+# 注册类域：Agent / Skill / Command / Provider / Model
 
-> 版本基线：`@opencode/plugin@2.0.5` + `@opencode/schema@2.0.5`。
+> 版本基线：`@opencode/plugin@2.1.1` + `@opencode/schema@2.1.1`（2026-10-21 复核；`AgentDomain`/`SkillDomain`/`CommandDomain`/`provider`/`model` 在 2.0.5 → 2.1.1 区间无签名变化）。
 > **2.0.3 → 2.0.5 破坏性变化**：`Skill.Info.location` 重命名为必填 `path`；`catalog` 域移除并拆为独立 `provider`/`model` 域。`SkillEditor` 的 `list/get/add/update/remove` 方法不变。
 > 证据源：2.0.3/2.0.5 tarball `promise/{context,skill}.d.ts`、schema `skill.d.ts` 全量 diff；官方 V2 plugins/skills 页。
 
@@ -106,40 +106,64 @@ interface CommandDomain extends Pick<CommandApi, "list"> {
 - 命令执行 = 往 session 投递 prompt：在 `execute` 内组装 `input.prompt` 与 `input.delivery`（官方 v1 文档的 `$ARGUMENTS`/`$1`/`!`shell``/`@file` 模板语法属于 **markdown 命令文件**机制，位于 `.opencode/commands/*.md`，与插件命令并行，不适用于 `CommandDraft`）。
 - 官方 commands 页 frontmatter（description/agent/model/subtask）同样属于 markdown 命令文件口径。
 
-## 4. CatalogDomain
+## 4. ProviderDomain / ModelDomain（2.0.5 起由 `catalog` 拆分）
 
 ```ts
-interface CatalogEditor {
-  readonly provider: {
-    list(): readonly CatalogProviderRecord[]       // { provider, models: Map<modelID, Model.Info> }
-    get(providerID: string): CatalogProviderRecord | undefined
-    update(providerID, update: (provider: DeepMutable<Provider.Info>) => void): void
-    remove(providerID: string): void
-  }
-  readonly model: {
-    get(providerID, modelID): DeepMutable<Model.Info> | undefined
-    update(providerID, modelID, update: (model) => void): void
-    remove(providerID, modelID: string): void
-    readonly default: {
-      get(): { providerID: string; modelID: string } | undefined
-      set(providerID: string, modelID: string): void
-    }
+interface ProviderRecord {
+  readonly provider: Provider.Info
+  readonly models: ReadonlyMap<string, Model.Info>
+  readonly sourceConnection?: ConnectionInfo   // 该清单来源的连接（如 OAuth 账户）
+}
+interface ProviderEditor {
+  list(): readonly ProviderRecord[]              // 含未激活 provider
+  get(providerID: string): ProviderRecord | undefined
+  add(input: { info: Provider.Info; models: readonly Model.Info[]; sourceConnection?: ConnectionInfo }): void
+  update(providerID: string, update: (provider: DeepMutable<Provider.Info>) => void): void
+  remove(providerID: string): void
+  readonly models: {
+    set(providerID: string, models: readonly Model.Info[]): void
+    update(providerID: string, modelID: string, update: (model: DeepMutable<Model.Info>) => void): void
+    remove(providerID: string, modelID: string): void
   }
 }
-interface CatalogDomain extends CatalogApi {
-  readonly transform: Transform<CatalogEditor>
+interface ProviderDomain extends ProviderApi {
+  readonly transform: Transform<ProviderEditor>
+  readonly reload: () => Promise<void>
+}
+
+interface ModelEditor {
+  list(providerID?: string): readonly DeepMutable<Model.Info>[]   // 含被前序 transform 禁用的模型
+  get(providerID: string, modelID: string): DeepMutable<Model.Info> | undefined
+  update(providerID: string, modelID: string, update: (model: DeepMutable<Model.Info>) => void): void
+  remove(providerID: string, modelID: string): void
+  readonly default: {
+    get(): { providerID: string; modelID: string } | undefined
+    set(providerID: string, modelID: string): void
+  }
+  /** 不可变的 provider 输入（含未激活模板），位于 model transform 之前。 */
+  readonly provider: {
+    list(): readonly ProviderRecord[]
+    get(providerID: string): ProviderRecord | undefined
+  }
+}
+interface ModelDomain extends ModelApi {
+  readonly transform: Transform<ModelEditor>
   readonly reload: () => Promise<void>
 }
 ```
 
-用途：改写/隐藏 provider 与 model 元数据（名称、上下文限制等）、设置默认模型。与 `catalog` 相关的还有 `Context.generate`（见 06）。
+- 用途：改写/隐藏 provider 与 model 元数据（名称、上下文限制、能力位）、设置默认模型。
+- **2.0.5 breaking**：旧 `Context.catalog` / `CatalogEditor` 已不存在；迁移为 `ctx.provider` 与 `ctx.model` 两个独立域（本仓库 `03-plugin-context.md` 速查表同步）。
+- `Model.Capabilities` 在 2.0.31 新增可选 `temperature`（模型是否接受采样温度）；`Model.Compatibility` 于 2.0.28 拆到 `model-compatibility`（`cacheFormat`/`supportsThinkingBlockBinding`/`supportsEffortUpdates` 等）。
+- 本插件不修改 provider/model 目录，只用 `Model.Ref.parse` 解析 `provider/model#variant`（`Model.Ref` 结构自 2.0.3 至 2.1.1 未变）。
 
 ## 5. 版本兼容锚点
 
 | 事实 | 状态 |
 |---|---|
-| AgentEditor / SkillEditor / CommandEditor / CatalogEditor | beta-19242 由 `*Draft` 更名（签名不变）；至 2.0.3 无进一步变化 |
+| AgentEditor / SkillEditor / CommandEditor | beta-19242 由 `*Draft` 更名（签名不变）；至 2.1.1 无进一步变化 |
+| `catalog` → `provider` + `model` | 2.0.5 breaking；`ProviderEditor.add`/`models.*` 为 2.0.5 形态，至 2.1.1 未变 |
 | AgentEditor 无 `add`，`update` 对不存在 id 为 upsert | beta 时代即如此；2.0.3 实测本仓库 9 agent 全量注册成功 |
-| Agent.Info（mode/steps/hidden/permissions） | 无变化 |
+| Agent.Info（mode/steps/hidden/permissions） | 2.0.22 起 `request.settings` 增 `headerTimeout`/`encoding`，`chunkTimeout` 支持 `false` |
 | Skill.Info | 无变化（prompt 附件中的 skills 数组新增 optional `text` 字段，属消费侧）；官方 V2 口径 skill 含 `autoinvoke` |
 | markdown agent/command 文件机制 | 官方文档口径，类型层无直接体现；2.0.3 内置命令经 `opencode.command` builtin 插件组织 |

@@ -34,9 +34,114 @@
 | 2.0.12 → 2.0.14 | ✅ 已核实（plugin/schema/client 三版 tarball 全量 diff + GitHub compare（本地 clone tags）+ `@opencode/*@2.0.14` 编译实证 + `opencode v2.0.14` 隔离 serve 与会话内实测，2026-09-23） |
 | 2.0.14 → 2.0.15 | ✅ 已核实（plugin/schema/client tarball 全量 diff + GitHub compare（本地 clone tags）+ `@opencode/*@2.0.15` 编译实证 + `opencode v2.0.15` 隔离 serve 与会话内实测，2026-09-24） |
 | 2.0.15 → 2.0.18 | ✅ 已核实（plugin/schema/client/opentui 四版 tarball 全量 diff + GitHub compare（本地 clone tags，三段）+ `@opencode/*@2.0.18` 编译实证 + `opencode v2.0.18` 隔离 serve 与会话内实测，2026-09-28） |
+| 2.0.18 → 2.0.23 | ✅ 已核实（plugin/schema 逐版 tarball 全量 diff + npm registry 发布时间，2026-10-21） |
+| 2.0.23 → 2.0.25 | ✅ 已核实（同上；含 `@opencode/plugin/runtime` 新增导出） |
+| 2.0.25 → 2.0.29 | ✅ 已核实（同上；含 `permission.assert`） |
+| 2.0.29 → 2.0.32 | ✅ 已核实（同上） |
+| 2.0.32 → 2.1.0 | ✅ 已核实（同上；SessionDomain 扩容 + 事件载荷重排） |
+| 2.1.0 → 2.1.1 | ✅ 已核实（plugin/schema dist 逐字节全等）+ `opencode v2.1.1` 真实宿主实测（2026-10-21） |
 | 更早历史版本 | 未回溯（build 数百个，按需增量补录） |
 
 ---
+
+## 2.0.18 → 2.1.1（汇总）
+
+- 日期：2026-10-21（记录）。发布时间线（npm registry `time`，UTC，plugin 与 schema 同批相差分钟级）：2.0.19 `09-29 04:30` → 2.0.20 `09-29 21:08` → 2.0.21 `09-30 23:02` → 2.0.22 `10-02 04:22` → 2.0.23 `10-05 05:25` → 2.0.24 `10-06 03:04` → 2.0.25 `10-08 09:20` → 2.0.26 `10-08 19:45` → 2.0.27 `10-12 04:16` → 2.0.28 `10-13 08:16` → 2.0.29 `10-14 09:04` → 2.0.30 `10-15 19:46` → 2.0.31 `10-16 12:35` → 2.0.32 `10-16 22:15` → 2.1.0 `10-20 07:18` → 2.1.1 `10-20 13:35`。dist-tags：`latest=2.1.1`，`beta=0.0.0-beta-19507`（仍停在 GA 前），`dev=0.0.0-dev-21382`。
+- 证据源类型：`@opencode/plugin` 与 `@opencode/schema` **15 个版本（2.0.18…2.1.1）逐版 tarball `dist` 全量 `diff -rq`**（版本归属矩阵见 §0）+ 关键文件 `.d.ts` 逐行 diff（权威口径）+ 本机 `opencode v2.1.1` 真实服务端实测（2026-10-21）+ 编译实证（本仓库全量 `src` 于 `@opencode/{plugin,schema,client}@2.1.1` + `@opentui/solid@0.6.6` 下 `tsc --noEmit` 零错误）+ 上游 `CHANGELOG.md` / tag 提交（2.0.26 起有官方审核版说明；**2.0.19–2.0.25 官方无发布说明**，这两段为提交标题派生重建，已逐条以 tarball 复核）。
+- 宿主 2.1.1 实测事实（`http://127.0.0.1` 服务发现，`service.json` 仍为 `{id,version,url,pid,password}` 内联 password）：`GET /api/info` → `{"version":"2.1.1","capabilities":{"persistentPty":true}}`；`GET /api/plugin` → 90 条（**89 个 builtin + 1 个 local**，local 即本插件 `dist/index.js`，`state.status=active`、`features={server:true,tui:true}`）；`GET /api/agent` → 14（5 内置 + 9 本插件）；`GET /api/skill` → 12（2 内置 + 10 本插件）；OpenAPI 119 条路径，含 `/api/plugin/check`（POST，新增）与 `/api/plugin/update`（POST，语义不变）、`/api/integration/{id}/connect/external`、`/api/credential/{id}/activate`。
+- 可复现性：空目录 `npm pack @opencode/{plugin,schema}@<v>`（v 取上列 15 版），解压后 `diff -rq dist`；`/api/*` 证据用 `service.json` 的 `url` + Basic `opencode:<password>`。
+- 影响分级：**对本插件零 breaking、零必需适配**。`Plugin.define`（promise/effect/tui）、`Tool.Info`/`Tool.Result`/`Tool.Options`、`Skill.Info`、`AgentDomain`、`CommandDomain`、`MCPDomain`、`SessionHooks.prompt`/`retry`、`Model.Ref` 在 2.0.10 → 2.1.1 区间**逐字节或等价不变**；`opencode-oceanus@1.0.6`（按 2.0.10 编译的产物）在 `opencode v2.1.1` 宿主上实测 active 且功能正常。
+
+### 0. 逐版 dist 变化矩阵（版本归属；`—` = 逐字节全等）
+
+| 区间 | plugin | schema |
+|---|---|---|
+| 2.0.18 → 2.0.19 | — | — |
+| 2.0.19 → 2.0.20 | `promise/{integration,adapter}`、`effect/integration` | `connection`、`credential`、`integration`、`session-error`、`session-message`、`session-transfer`、`event-manifest`、`session-event` |
+| 2.0.20 → 2.0.21 | — | `form` |
+| 2.0.21 → 2.0.22 | `promise/{session,adapter}`、`effect/session` | `agent`、`provider`、`config/provider`、`identifier` |
+| 2.0.22 → 2.0.23 | `promise/{vcs,adapter}`、`effect/vcs`、`tui/context` | `session-event`、`event-manifest`、`v1/session`；删除 `ide-event`、`question-v1`、`v1/question` |
+| 2.0.23 → 2.0.24 | — | — |
+| 2.0.24 → 2.0.25 | `promise/{integration,adapter}`、`effect/integration`、**新增 `runtime*` + `source.bun`** | `config/{policy,experimental,provider}`、`model`、`integration`、`connection`、`credential`、`agent`(js) |
+| 2.0.25 → 2.0.26 | — | — |
+| 2.0.26 → 2.0.27 | `promise/adapter` | `project`、`session-message`、`session-transfer`、`event-manifest` 等（多为 schema 序列化顺序） |
+| 2.0.27 → 2.0.28 | `promise/{plugin,adapter}`、`effect/plugin` | **新增 `model-compatibility`**、`model`、`provider`、`agent`、`config/provider` |
+| 2.0.28 → 2.0.29 | `promise/{permission,adapter}`、`effect/permission`、**新增 `permission`** | `config`、`config/experimental` |
+| 2.0.29 → 2.0.30 | — | `tui-event`、`event-manifest` |
+| 2.0.30 → 2.0.31 | — | `model`、`config/provider` |
+| 2.0.31 → 2.0.32 | — | — |
+| 2.0.32 → 2.1.0 | `promise/{session,adapter}`、`effect/session`、`source.d.ts` | `session`、`session-event`、`session-message`、`event-manifest`、`provider`、`model`、`credential`、`integration`、`form`、`prompt`、`persistent-pty`、`v1/*` 等 20 余文件；新增 `credential-legacy`、`session-legacy`；删除 `session-compaction-event`、`session-provider-context` |
+| 2.1.0 → 2.1.1 | — | — |
+
+### 1. 2.0.19 / 2.0.21 / 2.0.24 / 2.0.26 / 2.0.31→2.0.32 / 2.1.0→2.1.1：零变化区间【无关】
+
+- plugin 与 schema 在上述区间 `dist` 逐字节全等，仅 `package.json` 版本号与同族依赖/peer bump。2.0.18 起的零变化区间已累计 6 段，说明 2.0 末期的发布节奏以 provider/配置数据为主，插件 API 面高度稳定。
+- 依赖面变化（非 API）：`effect` `4.0.0-rc.112`（≤2.0.28）→ `4.0.1`（2.0.29 起）；peer `@opentui/{core,solid}` 基线 `>=0.5.12`（2.0.18）→ `>=0.5.14`（2.0.24）→ `>=0.5.16`（2.0.25）→ `>=0.5.17`（2.0.29）→ **`>=0.6.6`（2.1.0 起）**。本插件 peer 仍声明 `>=0.5.10`（兼容 2.0.x 宿主），devDep 已抬到 `^0.6.6` 并与 2.1.1 类型联合编译通过。
+
+### 2. 2.0.20：connection 运行时状态 / credential 条目 / 错误响应体【新增；本插件未消费】
+
+- schema 新增 `Connection.Status = { status: "needs_auth"; message: string; url?: string }`，并出现在 `connection`/`integration` 的返回结构；`Credential.Entry`（id/integrationID/label/active/value）成形；`session-error`、`session-message`、`session-transfer` 的错误对象新增可选 `response?: { body: string }`（记录上游 HTTP 响应体）。
+- plugin 侧 `IntegrationDomain.connection` 于 2.0.25 才补上 `status()` 写入方法（见 §5）；`adapter` 内部重构无形状变化。
+- 本插件不消费 connection/credential/error-response 面，无影响。
+
+### 3. 2.0.22：SessionDomain 暴露 remove/compact + 请求超时设置【新增；本插件未消费】
+
+- 上游提交：`feat(plugin): support parent session creation`（#52359）、`feat(plugin): expose session compaction`（#52385）、`feat(plugin): expose session removal`（#52387）、`fix(plugin): forward session update metadata`（#52434）。
+- **`SessionDomain` 新增 `remove` 与 `compact`**（`Pick` 集合由 15 项扩为 17 项；`list` 到 2.1.0 才加入）。
+- `Agent.Info.request.settings` 与 `Provider.Settings` 新增 `headerTimeout?: number | false`，`chunkTimeout` 由 `number` 放宽为 `number | false`（默认 5 分钟；`encoding` 到 2.0.28 才加入）；schema `identifier` 导出面调整（`refactor(schema): export Identifier namespace` #52644）。
+- 本插件不调用 `session.remove/compact`，不消费上述设置字段（agent 设置按 `configuredSettings` 键集删除后重写，新增键不会残留），无影响。
+
+### 4. 2.0.23：TUI 对话框动作/搜索 + keymap.layer 工厂语义；schema 清理 v1 question/ide-event【新增 + 清理】
+
+- `tui/context`：`DialogSelectOptions` 新增 `search(query, options)`（空查询也须返回完整列表）与 `actions`（footer 动作 + 快捷键绑定，触发不关闭对话框）；`Keymap.layer(factory)` 语义明确为**组件级响应式层**（插件停用或组件/响应式计算销毁时移除；factory 必须纯净，先 untracked 跑一次做命令形状校验，再响应式运行）。
+- schema：删除 `ide-event`、`question-v1`、`v1/question`；`session-event`/`event-manifest`/`v1/session` 为字段顺序与类型重排。
+- 本插件 TUI 只使用 `ui.slot`，不注册 keymap / dialog / toast，无影响；若未来接入对话框，需按工厂语义编写（`layer(() => ({...}))`）。
+
+### 5. 2.0.25：插件 `runtime` 导出 + 配置 policy action 改名 + integration external 方法【新增 + 配置 breaking】
+
+- **`@opencode/plugin/runtime` 新导出**（`provides`/`ensurePluginRuntime`/`loadRuntimeModules`/`resolveHostPackageRoots`/`createForeignPackageFilter` 等）；`source.bun.js` 在解析插件 import 前先判断 `provides(specifier)`，命中即跳过 Bun 解析。含义：**2.0.25 起宿主动态向插件提供 `@opencode/*` 运行时模块**，插件自身 `node_modules` 里的宿主包副本不再是解析来源。这也是本插件可以安全地把编译基线抬到 2.1.1、同时继续运行在 2.0.x 宿主上的结构原因（2.0.25 之前由宿主模块图解析）。
+- `config/policy` 与 `config/experimental.policies` 的 `action` 由 `"provider.use" | "permission"` 改为 **`"provider.use" | "tool.use" | "integration.use"`**（`permission` 从 policy action 中移除）——**配置级 breaking**；本插件不读写 policies，无影响。
+- schema `integration` 新增 `ExternalMethod`（`type:"external"`，外部托管的凭证引用，带 form）；plugin `IntegrationDomain.connection` 新增 `status({ integrationID, connection, status })`（`undefined` 清除状态）与 `external` 方法分支。
+- `model`：新增 `supportsThinkingBlockBinding` / `supportsEffortUpdates`；`credential`/`connection` 为字段扩展。上游另有 `fix(cli): give plugins the host's Effect`（#53422，插件侧 Effect 实例与宿主统一）与 `feat(core): enforce managed integration and tool policies`（#53775）。
+
+### 6. 2.0.26 → 2.0.28：project 归档时间 + model-compatibility 拆分【新增；本插件未消费】
+
+- 2.0.27：`Project.Time` 新增可选 `archived?: number`；`session-message`/`session-transfer`/`event-manifest` 以 schema 序列化顺序调整为主。
+- 2.0.27：`Project.Time` 新增可选 `archived?: number`；官方 CHANGELOG 记录 `chore: upgrade Effect to 4.0.1`（#54198，Effect 插件运行时由 `4.0.0-rc.112` 跳到大版本 `4.0.1`）与 `feat(sdk): seed host plugins before recovery`（#54219）。
+- 2.0.28：`Model.ReasoningField`/`MaxTokensField`/`Compatibility` 迁移到新文件 `model-compatibility` 并新增 `ProviderCompatibility`、`CacheFormat = "anthropic" | "alibaba"`、`cacheFormat`、`supportsThinkingBlockBinding`、`supportsEffortUpdates`；`model.d.ts` 改为 re-export。**本插件只消费 `Model.Ref.parse`，`Ref` 结构逐字节不变。**
+- 2.0.28 配置面：新增 `settings.encoding: "zstd" | "gzip" | "none"`（#54932）与 provider `compatibility.cacheFormat`（#54911/#54945）；`credentials.key.configuration` 仍存在（2.1.0 才移除）。
+- plugin 2.0.28：`Context` 新增 `credential: Pick<CredentialApi, "activate">`（#52797；见 §7 同源）；官方修复 `Promise` 工具的 throw 现在返回为工具失败（#54913）。
+
+### 7. 2.0.29：`PermissionDomain.assert` + 顶层 `config.policies`【新增】
+
+- plugin 新增根级 `permission.d.ts`，`AssertInput = { sessionID, agent?, action, resources[], save?, metadata?, source? }`；`PermissionDomain.assert(input)` 评估会话权限规则，需批准时弹窗并等待回复：允许则 resolve；deny 或带反馈的拒绝以 `Tool.Error`（带原因）reject；普通拒绝以“结束当前 step”的错误 reject（**必须 rethrow，不能作为工具输出返回**）。
+- schema `config` 顶层新增 `policies?: Array<{ action: "provider.use" | "tool.use" | "integration.use"; resource; effect: "allow" | "deny" }>`（此前仅 `experimental.policies`）。
+- 本插件不调用 `permission.assert`（自身写文件/改配置均发生在 setup/命令内，不属工具执行权限面），无影响；后续如需为插件发起的破坏性操作加确认门，可运行时探测 `typeof ctx.permission.assert === "function"`（2.0.29+）。
+
+### 8. 2.0.30 / 2.0.31：移除 session sharing；配置兼容 V1/V2；`Model.Capabilities.temperature`【无关】
+
+- 2.0.30（官方说明）：移除 session sharing 后端与 `/share` 命令（#55716），TUI 命令联合类型同步删除 `"session.share"`；配置 schema 发布为**同时接受 V1 与 V2 形状**（#55524）；`instructions` 支持本地 glob 与远程 URL 并随配置变更刷新（#55539）；新增 `OPENCODE_DISABLE_CLAUDE_CODE` / `..._SKILLS` 环境变量（#55774）；MCP 工具输入进入权限请求时的 `metadata.input`（#51062）。
+- 2.0.31（官方 CHANGELOG 漏项，提交派生）：`feat(core): read model reasoning from config`（#55853）；`Model.Capabilities` 新增可选 `temperature`（模型是否接受采样温度，未设置表示未知）。
+- 本插件不消费 TUI 命令事件与模型能力位，无影响。
+
+### 9. 2.1.0（次版本）：**官方声明的 breaking 版本**——provider 回放数据统一为 `native` + SessionDomain 增 `list`【breaking（类型/事件面）；本插件零命中】
+
+- 官方 `CHANGELOG.md` 在 `## v2.1.0` 下设有 **`### Breaking changes`** 章节（PR **#57260** `refactor: v2.1 minor breaking changes`），原文明确：“Version 2.1 makes intentional changes to public SDK, HTTP message/event, and plugin contracts so provider replay data and compaction use consistent names and shapes. Integrations must adopt the new fields. Existing stored sessions, credentials, and older session imports remain readable through compatibility decoders; no database migration is required.”
+- 六组改名（逐条与 tarball 复核一致）：
+  1. provider 回放数据统一为 `native`：消息/事件里的 `providerState`、`resultState` → `native`；导出 schema `SessionMessage.ProviderState` → `SessionMessage.Native`；**插件 compaction hook 结果 `SessionCompactionResult.providerState` → `native`**（`native.messages` 设置时必须为 provider replacement window，并替代 `summary` 回放）。
+  2. tool 的 `providerState` + `providerResultState` 合并为 `tool.native`（成功/失败事件浅合并进调用侧 `native`，冲突时结果值优先）。
+  3. `Credential.Key.configuration` 移除，公开写必须用 `metadata`（旧存储与 `auth import` 仍兼容合并）。
+  4. compaction 消息与 `session.compaction.started/ended` 不再有 `recent`，改用 `metadata.keepID` 引用保留消息（旧数据读为 `metadata.recent`）。
+  5. `providerContext` 移除，替换窗口改为 `native.messages`；native compaction 回放按 provider ID + model ID 匹配（endpoint 变更不再阻止回放）。
+  6. **删除 `session.compacted` 事件**，改用 `session.compaction.started/ended`。
+- 同时：**`SessionDomain` 新增 `list`**（#56264，分页）；新增 durable 事件 `session.archived` / `session.unarchived`（#53759，恢复会话归档）；`session.created`、`session.agent.selected` 等事件的 `data` 统一携带 `sessionID`（此前在外层）；新增 `experimental.todo` 配置 + `opencode.tool.todo`（#56947）；`prompt`/`persistent-pty`/`session-inbox`/`session-revert`/`session-transfer`/`v1/*` 以字段顺序与类型精化为主；新增 `credential-legacy`/`session-legacy`（旧线兼容解码器），移除 `session-compaction-event`/`session-provider-context` 两个独立 schema 文件。
+- 本插件消费面核对：`src/` 中 `providerState|providerResultState|resultState|session.compacted|providerContext|keepID` **零命中**；只读 `SessionHooks.prompt/retry`，两者形状未变；自动更新触发事件集合（`session.created`/`session.execution.started`/`session.inbox.enqueued`）全部仍存在，读取已同时兼容 `properties.info` 与 `data`。**无代码改动。**
+
+### 10. 2.1.1：dist 逐字节全等，仅版本号/依赖 bump【无关】
+
+- plugin/schema 2.1.0 → 2.1.1 `dist` 全等；`@opencode/{plugin,schema,client}` 同步 2.1.1。
+- 真实宿主实测见本条目头部；`/api/plugin` 新增 `plugin.check` 路由（POST，body `{target?: string}`，返回 `Plugin.Info[]`，描述为“Check one or all package plugins for available updates”），`/api/plugin/update` 语义保持（400 表示 targets 不在 inventory、503 表示更新失败）。
+- **结论：2.1.1 对本插件为纯增量宿主；升级基线无需任何源码适配。**
 
 ## 2.0.15 → 2.0.18
 

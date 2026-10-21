@@ -1,6 +1,6 @@
 # 宿主内置清单：工具 / Agent / 命令 / Skill
 
-> 版本基线：插件/schema `@opencode/{plugin,schema}@2.0.3`（GA）；宿主实测基线 `@opencode/cli@2.0.3`（2026-09-14 隔离 serve）
+> 版本基线：插件/schema `@opencode/{plugin,schema}@2.1.1`；宿主实测基线 `opencode v2.1.1`（2026-10-21 真实服务端：`/api/plugin` 89 builtin + 1 local、`/api/agent` 14、`/api/skill` 12）。2.0.3 的历史实测结论保留并标注版本。
 > 证据源与等级：①宿主会话工具目录（beta-18721 会话内取得）+ **2.0.3 `/api/plugin`、`/api/agent`、`/api/skill` 干净 location 实测**；②宿主二进制 strings 交叉（beta-18721）；③官方 V2 文档 tools/agents 页。
 > **2.0 结构性变化**：宿主内置能力全面 **builtin 插件化**——工具/provider 接入/配置域/websearch/VCS/prompt 适配均以 `opencode.*` builtin 插件形态组织（2.0.3 实测约 90 个，见 §5）。
 
@@ -72,6 +72,17 @@
 | 其它 | `opencode.agent`、`opencode.plan`、`opencode.command`、`opencode.skill`、`opencode.wellknown`、`opencode.browser`、`opencode.mcp.codemode.exclusion`、`opencode.warming`、`opencode.variant`、`opencode.config.mcp` | agent/plan/命令/skill 内置实现、浏览器集成、**codemode 排除机制**（佐证 `codemode` 工具目录分流延续）、模型变体、预热等 |
 
 本插件（local 来源）与 builtin 混排：`opencode-oceanus | local | active | features: {server: true, tui: true}`。
+
+## 5a. 2.1.1 实测差异（2026-10-21 真实服务端）
+
+- `/api/plugin` 共 90 条：**89 个 builtin + 1 个 local**（本插件）。与 2.0.3 的 ~90 数量持平，成员有增有减。以下仅列**2.1.1 实测存在、且本文档 2.0.3 表格未收录**的成员（不区分“新增”与“当时节选遗漏”）：
+  - 工具/能力类：`opencode.tool.todo`（配合 `experimental.todo`，提供 `todo` 工具）、`opencode.tools`、`opencode.tools.mcp-resources`、`opencode.browser`。
+  - 配置类：`opencode.config.compatibility`、`opencode.config.location-watcher`、`opencode.config.snapshot`、`opencode.config.skill`、`opencode.config.websearch`、`opencode.config.policy`。
+  - provider 族扩张（2.1.1 实测 44 个）：`chatgpt`、`sap.ai.core`、`vercel`、`snowflake.cortex`、`neon`、`modal`、`kilo`、`llmgateway`、`zenmux`、`databricks`、`digitalocean`、`nvidia`、`poe`、`xai`、`cloudflare.ai.gateway`、`cloudflare.workers.ai`、`cerebras`、`cohere`、`perplexity`、`prompt-cache-key` 等。
+  - codemode 机制：2.1.1 可见 `opencode.mcp.codemode.defaults`（本文档 2.0.3 记录为 `opencode.mcp.codemode.exclusion`）——名称归属未闭合，但**codemode 分流机制在 2.1.1 延续**（`opencode.config.mcp` + 该插件共同参与）。
+- `/api/agent` 仍为 5 个内置（`general`/`explore`/`compaction`/`title`/`summary`）+ 本插件 9 = 14；**无 `build`/`plan`**（2.1.1 实测）。
+- `/api/skill` 仍为 2 个内置（`opencode`/`report`）+ 本插件 10 = 12。
+- 插件条目新增 `features`（`{server,tui}` 能力位）与 `state.status`；local 来源字段为 `{ type: "local", path }`。
 
 ## 6. 版本兼容锚点
 

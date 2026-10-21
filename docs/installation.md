@@ -1,17 +1,17 @@
 # 安装指南
 
-`opencode-oceanus` 是 OpenCode v2 插件（npm 包名 `opencode-oceanus`，当前版本 1.0.6）。本文档面向两类读者：
+`opencode-oceanus` 是 OpenCode v2 插件（npm 包名 `opencode-oceanus`，当前版本 1.1.0）。本文档面向两类读者：
 
 - **人类用户**：按「安装步骤」逐节操作；
 - **AI 编码助手**（OpenCode / Claude Code / Cursor 等）：按「LLM 自动安装协议」自动解析并执行安装。
 
-> 事实基线：OpenCode v2（2.0 正式版，`@opencode/cli` ≥ 2.0.10），已核实至 `opencode v2.0.18` 宿主。兼容性细节见 [`opencode-v2-compatibility.md`](opencode-v2-compatibility.md)。
+> 事实基线：OpenCode v2（2.0 正式版，`@opencode/cli` ≥ 2.0.10），已核实至 **`opencode v2.1.1`** 宿主（插件基线 `@opencode/plugin@2.1.1` + `@opencode/schema@2.1.1`）。兼容性细节见 [`opencode-v2-compatibility.md`](opencode-v2-compatibility.md)。
 
 ## 环境要求
 
 | 依赖 | 要求 | 用途 | 缺失影响 |
 |---|---|---|---|
-| OpenCode CLI | ≥ 2.0.10（`@opencode/cli`） | 宿主 | 无法安装（v1 不兼容，`plugin` 单数字段已废弃） |
+| OpenCode CLI | ≥ 2.0.10（`@opencode/cli`；实测至 2.1.1） | 宿主 | 无法安装（v1 不兼容，`plugin` 单数字段已废弃） |
 | npm / Node.js | npm ≥ 10（随 Node 20+ 附带） | 安装宿主、解析插件包 | 无法安装 |
 | bun | ≥ 1.3（可选） | 仅路径 B 本地构建需要 | 仅影响源码安装 |
 | ast-grep CLI | 可选 | `ast_grep_search` / `ast_grep_replace` 工具 | 两工具返回诊断信息，其余功能不受影响 |
@@ -47,7 +47,7 @@ npm install -g @opencode/cli
 opencode --version
 ```
 
-预期输出 ≥ `2.0.10`。
+预期输出 ≥ `2.0.10`（当前最新稳定为 `2.1.1`）。
 
 **失败处理**：
 
@@ -72,7 +72,7 @@ opencode --version
 npm view opencode-oceanus version
 ```
 
-预期输出：`1.0.6`（或更高）。
+预期输出：`1.1.0`（或更高）。
 
 ### STEP 3A：npm 包安装（推荐）
 
@@ -196,8 +196,8 @@ opencode
 
 | 项 | 命令 / 方式 | 预期 | 状态 |
 |---|---|---|---|
-| 宿主版本 | `opencode --version` | ≥ 2.0.10 | ☐ |
-| npm 包可达 | `npm view opencode-oceanus version` | ≥ 1.0.6（路径 A/B 决策用） | ☐ |
+| 宿主版本 | `opencode --version` | ≥ 2.0.10（实测 2.1.1） | ☐ |
+| npm 包可达 | `npm view opencode-oceanus version` | ≥ 1.1.0（路径 A/B 决策用） | ☐ |
 | 配置文件 | 读取 `opencode.jsonc` | 含 `plugins` 条目，语法有效 | ☐ |
 | agents 注册 | 启动 `opencode` 查看 agent 列表 | 出现 Oceanus agents | ☐ |
 | TUI sidebar | 启动 `opencode` 查看侧边栏 | Oceanus 面板（路径 C 除外） | ☐ |

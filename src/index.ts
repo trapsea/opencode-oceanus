@@ -93,6 +93,8 @@ async function applyAgentDefinitions(
       if (!activeNames.has(name)) draft.remove(name);
     }
     // 集成到 OpenCode 时隐藏宿主同名 agent，避免与 Oceanus 工作流入口重复显示。
+    // 2.1.1 实测内置 agent 已无 build/plan（执行时为空操作）；但 2.0.7 纯内置状态
+    // 观测到二者会重新出现，故保留为面向 2.0.x 旧宿主的防御性隐藏。
     if (draft.get('build')) {
       draft.remove('build');
     }

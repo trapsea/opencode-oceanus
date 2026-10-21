@@ -1,7 +1,7 @@
 # OpenCode v2 架构总览
 
-> 版本基线：`@opencode/plugin@2.0.3` + `@opencode/schema@2.0.3`（GA 正式版，2026-09-14 核实）；宿主实测基线 `@opencode/cli@2.0.3`
-> 证据源：npm registry dist-tags/tarball、tarball 类型声明、宿主 CLI 实测（2.0.3 隔离 serve）、官方 V2 文档站（opencode.ai/v2/docs）与 GitHub tags（anomalyco/opencode）。
+> 版本基线：`@opencode/plugin@2.1.1` + `@opencode/schema@2.1.1`（2026-10-21 核实；2.0.3/2.0.18 历史实测结论仍保留并标注版本）；宿主实测基线 `@opencode/cli@2.1.1`（`opencode v2.1.1` 真实服务端，2026-10-21）
+> 证据源：npm registry dist-tags/tarball、tarball 类型声明、宿主 CLI 实测（2.0.3 隔离 serve、2.1.1 真实服务端 `/api/info`·`/api/plugin`·`/api/agent`·`/api/skill`·`/api/info`）、官方 V2 文档站（opencode.ai/v2/docs）与 GitHub tags（anomalyco/opencode）。逐版差异见 `versions/changelog.md`。
 
 ## 1. 产品形态
 
@@ -83,6 +83,8 @@ agent / command / skill / config / credential / debug / event(SSE) / experimenta
 
 （beta-18721 二进制实测 60+ 端点；2.0.3 实测 `/api/{agent,skill,plugin,mcp,config}` 核心端点行为一致。v1 server 文档口径的 `/global/*`、`/project/*`、`/tui/*` 端点组未在 v2 实测路由中出现——v2 API 已重构（甄别结论）。）
 
+**2.1.1 路由实测补充**（2026-10-21，`/openapi.json` 共 119 条路径）：新增 `POST /api/plugin/check`（检查 package 插件更新，body `{target?}`，返回 `Plugin.Info[]`）、`POST /api/integration/{id}/connect/external`（外部托管凭证）、`POST /api/credential/{id}/activate`；`/api/plugin` 条目新增 `features`（`{server,tui}` 能力位）与 `state.status`，本插件在真实宿主上呈现为 `source.type="local"`（路径安装）而非 `package`，因此宿主侧不跟踪其版本、更新仍走插件自管通道。
+
 ## 6. v1 → v2 核心差异（对插件开发者）
 
 | 维度 | v1 (stable 1.x) | v2 (2.0 GA) |
@@ -93,10 +95,10 @@ agent / command / skill / config / credential / debug / event(SSE) / experimenta
 | agent/skill/command | 配置文件 | 配置文件 + 插件 Editor 双轨（agent 无 `add`，`update` 对不存在 id 为 upsert） |
 | 通信 | — | RPC 域 + `/api/rpc/*` |
 | CLI | `opencode`（`@opencode-ai/cli`） | `opencode`（主名）+ `opencode2` 别名（`@opencode/cli`） |
-| 内置能力 | 宿主内建 | `opencode.*` builtin 插件化（~90 个，2.0.3 实测） |
+| 内置能力 | 宿主内建 | `opencode.*` builtin 插件化（2.0.3 实测 ~90 个；2.1.1 实测 **89 个 builtin** + 本地插件 1 = 90 条 `/api/plugin` 记录） |
 
 （v1 侧描述以官方文档为准，版本归属混合处已在各分篇标注。）
 
 ## 7. 相关文档
 
-`02-plugin-lifecycle.md` 起为 API 分篇；`08-host-capabilities.md` 展开 TUI/API server/ACP；`versions/changelog.md` 记录版本差异（beta-18230 → 2.0.3 全链路）。
+`02-plugin-lifecycle.md` 起为 API 分篇；`08-host-capabilities.md` 展开 TUI/API server/ACP；`versions/changelog.md` 记录版本差异（beta-18230 → 2.1.1 全链路）。

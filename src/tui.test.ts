@@ -13,6 +13,7 @@ import {
   readConfigAgentModels,
   recordRecall,
   resolveDisplayModel,
+  resolveThemeText,
   setup,
   sortAgentRows,
   bareModelName,
@@ -717,7 +718,7 @@ describe('宿主 store 驱动刷新（beta-prime observer）', () => {
     let renderFn: ((input: { sessionID: string }) => unknown) | undefined;
     const context = {
       location: { directory: '/w' },
-      theme: { text: '#fff', textMuted: '#888' },
+      theme: { text: { base: '#fff', muted: '#888' } },
       renderer: { requestRender() {} },
       app: { version: 't', channel: 't' },
       client: {},
@@ -768,26 +769,25 @@ describe('宿主 store 驱动刷新（beta-prime observer）', () => {
     };
     const dispose = await setup(context as never);
     try {
-      // 不挂载真面板树（keyed Show children 会走真 jsxDEV，测试环境无
-      // OpenTUI renderer 会抛错——真实宿主有 renderer 不受影响）。observer
-      // 在 wirePanel 内独立挂载，其读取面重跑即证明「store 更新 → effect
-      // → bump」链路；keyed Show 重建行为由既有 reactivity 用例覆盖。
+      // 不挂载真面板树（JSX 会走真 jsxDEV，测试环境无 OpenTUI renderer
+      // 会抛错——真实宿主有 renderer 不受影响）。observer 在 wirePanel 内
+      // 独立挂载，其读取面重跑即证明「store 更新 → effect → 合并刷新」链路。
       // 等 observer effect 首跑建立依赖（solid effect 微任务级调度）。
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 150));
       const before = listReads;
       // 模拟宿主 store 更新（execution 事件写入宿主 store / server.connected
       // 重灌），插件侧零事件——唯一重跑源应是 beta-prime observer。
       setActive({ root1: 'idle', child1: 'running' });
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 150));
       expect(listReads).toBeGreaterThan(before);
 
       // 熄灭方向：store 回到 idle 后计算面收敛（getRows 纯计算，不碰 jsxDEV）。
       setActive({ root1: 'idle', child1: 'idle' });
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 150));
       const rows = getRows(context as never, 'root1', new Map(), new Set());
       expect(rows.find((row) => row.id === 'explorer')?.active).toBe(false);
       setActive({ root1: 'idle', child1: 'running' });
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 150));
       const litRows = getRows(context as never, 'root1', new Map(), new Set());
       expect(litRows.find((row) => row.id === 'explorer')?.active).toBe(true);
     } finally {
@@ -822,7 +822,7 @@ describe('权威快照正向补亮（alpha：steer 事件缺口）', () => {
     let renderCalls = 0;
     const context = {
       location: { directory: '/w' },
-      theme: { text: '#fff', textMuted: '#888' },
+      theme: { text: { base: '#fff', muted: '#888' } },
       renderer: {
         requestRender() {
           renderCalls += 1;
@@ -910,5 +910,31 @@ describe('权威快照正向补亮（alpha：steer 事件缺口）', () => {
     } finally {
       await dispose();
     }
+  });
+});
+
+
+describe('sidebar 主题色解析（2.1.1 侧栏空白回归）', () => {
+  test('宿主 ResolvedTheme 的 text 是 token 组：取 base/muted，而不是把组对象传给 fg', () => {
+    const group = { base: '#ffffff', muted: '#888888', faint: '#666666', action: {}, formfield: {}, feedback: {} };
+    const colors = resolveThemeText({ text: group });
+    expect(colors.base).toBe('#ffffff');
+    expect(colors.muted).toBe('#888888');
+    expect(colors.base).not.toBe(group);
+  });
+
+  test('旧扁平形状（text 直接是颜色）保持兼容', () => {
+    const colors = resolveThemeText({ text: '#abcdef' });
+    expect(colors).toEqual({ base: '#abcdef', muted: '#abcdef' });
+  });
+
+  test('token 组缺字段或非颜色值时不返回非法 fg（OpenTUI 0.6.6 会中断整棵子树）', () => {
+    expect(resolveThemeText({ text: { base: undefined, muted: { nested: true } } })).toEqual({
+      base: undefined,
+      muted: undefined,
+    });
+    expect(resolveThemeText({})).toEqual({ base: undefined, muted: undefined });
+    expect(resolveThemeText(undefined)).toEqual({ base: undefined, muted: undefined });
+    expect(resolveThemeText({ text: { base: {}, muted: null } })).toEqual({ base: undefined, muted: undefined });
   });
 });
