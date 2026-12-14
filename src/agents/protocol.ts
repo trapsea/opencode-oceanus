@@ -24,7 +24,7 @@ export const SISYPHUS_WORKFLOW_PROTOCOL = `
 
 - 不跳过阶段；Trivial 任务可以在阶段内压缩步骤，但必须记录 \`condensed_steps\` 与理由。
 - 需求、验收或范围变化返回 Discuss/Plan；结构性计划变化返回 Plan。
-- Oracle 在 Review 阶段执行正式只读审查并输出 graded 结论；Sisyphus 负责委派、证据核验、BLOCKER 回退和阶段推进。Oracle 顾问的 consult/analysis 仍是 advisory，不授予批准。
+- Oracle 在 Review 阶段执行正式只读审查并输出 graded 结论；Sisyphus 负责委派、证据核验、BLOCKER 回退和阶段推进。Oracle 顾问的 consult/analysis 仍是 advisory，不授予批准。每个任务的首次正式 Review 新建 Oracle 会话；同一任务因 BLOCKER 修复进入复审时复用该任务的 Oracle 会话 ID，要求按当前状态重新取证，不得沿用旧 verdict；跨任务、范围变化或该会话不可用时新建。
 - CBM 由 Intake 负责在代码调研开始前尽早首次初始化（预判触发 + 分类修正）并故障开放；Plan/Review 的影响面自查与复查口径见下方 CBM 生命周期摘要；Finish 不调用 CBM。
 - Review 是 Execute 后的正式审查阶段；其他阶段只做阶段内自查，不重复创建 Review/Completion Audit 门禁。
 - Review 发现 BLOCKER 时立即退回 Execute 修复；WARNING 记录后可继续；UNCERTAIN 在任何模式下都阻塞并请求用户决策；INFO 不阻塞。

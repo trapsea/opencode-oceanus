@@ -52,6 +52,7 @@ const SKILL_ANCHORS: Record<
       /Review\s+开始[\s\S]{0,160}[`']?cbm_index[`']?/i,
       /变更入口[\s\S]{0,80}独立验证/,
       /CBM 不可用[\s\S]{0,80}(降级|degrade)/,
+      /同一任务因 BLOCKER 修复进入复审时复用该任务/,
     ],
     mustNot: [],
   },

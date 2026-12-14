@@ -21,7 +21,7 @@ docs-only diff 走 `diff-review` 轻量场景（`review_intensity: light`：范�
 证据映射与文档底线），trivial 任务走 `review` 场景的 scoped 维度映射（三维必查、
 其余按 diff 触及面映射），standard/architecture 保持 `review` 场景 9 维全量
 （`review_intensity: full`）；判据缺失或不可判定时回落 full，任何分级都保留
-graded 契约与 fresh-session 独立性，不存在零审查放行路径。Oracle Brief 以
+graded 契约与独立审查语义（每个任务首次审查新建 Oracle 会话，同一任务因 BLOCKER 修复复审时复用该任务 Oracle 会话并基于当前状态重新取证，不复用旧 verdict；跨任务或会话不可用时新建），不存在零审查放行路径。Oracle Brief 以
 路径引用与不超过 3 行的短摘要为主（不内联长文本），Oracle 按读取优先级
 （审核对象/diff > 验收标准 > plan > 其他上下文）自行读取原始文件；
 completion-audit 场景仍作为完成矩阵审计的条件触发项。Finish 只读 Review 报告，不再测试、

@@ -58,6 +58,19 @@ describe('Sisyphus 工作流澄清契约', () => {
     expect(prompt).toContain('不并行预加载');
   });
 
+  test('首次审查新建 Oracle，同任务复审复用该任务会话', () => {
+    const review = skill('oceanus-review').content;
+    const system = createSisyphusAgent().system!;
+    const oracle = createOracleAgent().system!;
+    expect(review).toContain('记录首次正式 Review 返回的 Oracle sessionID');
+    expect(review).toContain('同一任务因 BLOCKER 修复进入复审时');
+    expect(review).toContain('subagent({ agent: "oracle", sessionID, ... })');
+    expect(review).toContain('不得沿用旧 verdict');
+    expect(review).toContain('跨任务、需求或范围变化、会话失效');
+    expect(system).toContain('同一任务因 BLOCKER 修复进入复审时复用该任务');
+    expect(oracle).toContain('同一任务因 BLOCKER 修复进入复审时由主流程传入该任务 sessionID');
+  });
+
   test('逐个解析阶段末尾的实际调用目标，覆盖正常推进、复审和修复直通', () => {
     const names = ['intake', 'discuss', 'plan', 'execute', 'review', 'finish'];
     const transition = (name: string) =>

@@ -84,7 +84,8 @@ Review 是 Execute 完成后的正式审查阶段；Intake、discuss、Plan 和 
    - **docs-only diff**（沿用步骤 1 判定：仅 Markdown、注释或文案且不影响代码契约）→ 委派 \`diff-review\` 场景（\`review_intensity: light\`）：范围核对、证据映射与文档底线（相对链接有效、与源码事实不矛盾、无计划外越界文件）；发现影响代码契约的内容时升级回 \`review\` 全量并说明依据。
    - **intake complexity=trivial** → 委派 \`review\` 场景（\`review_intensity: scoped\`）：按场景注册表 scoped 维度映射执行——需求与计划、正确性与回归、验证与证据必查，其余维度按 diff 实际触及面映射，未触及维度在“负向发现”中单行说明依据。
    - **standard/architecture，或任一判据缺失/不可判定** → 委派 \`review\` 场景（\`review_intensity: full\`）：9 维全量执行，不得因某维度未在需求中明确提及而跳过性能、安全、边界、可靠性或兼容性审查。
-   - 任何分级都保留 graded 契约（PASS/WARN/FAIL）、fresh-session 独立性与 BLOCKER/UNCERTAIN 处置语义；不存在零审查放行路径。
+   - 任何分级都保留 graded 契约（PASS/WARN/FAIL）、首次独立会话、同任务复审复用会话与 BLOCKER/UNCERTAIN 处置语义；不存在零审查放行路径。
+   - **会话复用**：记录首次正式 Review 返回的 Oracle sessionID。首次审查新建会话；同一任务因 BLOCKER 修复进入复审时，使用 \`subagent({ agent: "oracle", sessionID, ... })\` 续接该任务会话，Brief 标明第 N 轮复审并附上一轮完整 BLOCKER 清单与修复后的新证据；要求 Oracle 基于当前 state_head 与 diff_scope 重新读取核验，不得沿用旧 verdict。跨任务、需求或范围变化、会话失效/缺失/不可用时新建 Oracle 会话，不得以复用为由跳过审查。review_loop 关闭时不复审，不适用。
 7. **完成审计**——Review/Completion Audit 只在正式 Review 中执行；已知声明未经验证时，不得进入 Finish。
 
 ## 反馈与发现处理
@@ -105,7 +106,7 @@ Review 的正式审查由 Oracle 只读执行，不修改代码、不运行 task
 
 - **Sisyphus** 负责准备 Brief、运行基础验证、核对 Oracle 证据、组织 BLOCKER 回退和阶段交接。
 - **@oracle** 负责每次 Review 的独立正式审查，必须覆盖正确性、边界、性能、安全、可靠性、兼容性、可维护性和证据质量。
-- **调研复用边界**：正式 Review 每次使用新的 Oracle 会话，不复用旧审查会话或旧 verdict（含前轮 PASS/WARN/FAIL）；会话内已回收的调研事实可注入 Brief 作为未验证线索，但每条结论依据必须来自当前 state_head 与 diff_scope 的新鲜证据，由 Oracle 重新核验。
+- **调研复用边界**：首次正式 Review 使用新的 Oracle 会话；同一任务因 BLOCKER 修复进入复审时复用该任务的 Oracle 会话（携带其 sessionID），跨任务、需求或范围变化或会话不可用时新建。会话内已回收的调研事实和前轮发现可注入 Brief 作为未验证线索，但每条结论依据必须来自当前 state_head 与 diff_scope 的新鲜证据，由 Oracle 重新核验，不得沿用旧 verdict（含前轮 PASS/WARN/FAIL）。
 - **Oracle 不是实现 agent**——只读输出 graded 审查结论；不得修改代码、运行 task 或替代用户批准。
 - **咨询性发现不会转移职责**——如果某项发现仅检查实现是否偏离 plan，将其记录为咨询性发现，并保持上述主要审查职责不变。
 
