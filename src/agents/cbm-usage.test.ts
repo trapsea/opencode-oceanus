@@ -30,7 +30,7 @@ describe('CBM-GATE-01 静态提示词契约', () => {
   test('Sisyphus system 内置 workflow 总契约且不依赖加载 workflow Skill', () => {
     const prompt = createSisyphusAgent().system!;
     expect(prompt).toContain(SISYPHUS_WORKFLOW_PROTOCOL.trim());
-    expect(prompt).toContain('阶段 Skill 是详细操作手册，不是遵守本总契约的前置条件');
+    expect(prompt).toContain('每个阶段必须实际调用 skill 工具并收到对应技能正文后才能执行');
     expect(prompt).not.toContain('加载 oceanus-workflow Skill 获取六阶段顺序');
     expect(prompt.indexOf('<Role>')).toBeLessThan(prompt.indexOf('<Agents>'));
     expect(prompt.indexOf('<Agents>')).toBeLessThan(prompt.indexOf('<Workflow>'));
@@ -156,7 +156,7 @@ describe('CBM-GATE-01 静态提示词契约', () => {
       expect(prompt).toContain('强制直做');
       expect(prompt).toContain('委派收益信号');
       expect(prompt).toContain('收益/成本检查');
-      expect(prompt).toContain('“任务复杂”“可能更快”“存在可用 agent”不是拒绝理由');
+      expect(prompt).toContain('只有当明确记录了协调成本、上下文传递成本或失败回退成本高于收益时，才可以不委派');
       expect(prompt).toContain('调度生命周期');
       expect(prompt).toContain('声明 Files/依赖/验证');
       expect(prompt).toContain('主 Agent 整合 → 主 Agent 最终验证');
@@ -164,7 +164,8 @@ describe('CBM-GATE-01 静态提示词契约', () => {
       expect(prompt).toContain('若决定不委派，必须');
       expect(prompt).toContain('触发器到调用的直接映射');
       expect(prompt).toContain('正向调用示例');
-      expect(prompt).toContain('委派 prompt 格式硬门');
+      expect(prompt).toContain('### 委派 prompt 格式');
+      expect(prompt).toContain('### 依赖与批次');
       expect(prompt).toContain('禁止把“目标：… 背景：… 范围：… 非目标：…”等多个字段压在同一行');
       expect(prompt).toContain('prompt 字符串必须实际包含换行');
     }

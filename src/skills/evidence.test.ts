@@ -2,8 +2,20 @@ import { describe, expect, test } from 'bun:test';
 import { OCEANUS_SKILLS } from './index';
 
 const execute = OCEANUS_SKILLS.find((skill) => skill.name === 'oceanus-execute');
+const intake = OCEANUS_SKILLS.find((skill) => skill.name === 'oceanus-intake');
+const plan = OCEANUS_SKILLS.find((skill) => skill.name === 'oceanus-plan');
 
 describe('Execute evidence tier 契约', () => {
+  test('TDD 和 SDD 分别描述循环、追踪和关闭时的边界', () => {
+    expect(intake?.content).toContain('SDD 与 TDD 是独立选择');
+    expect(intake?.content).toContain('关闭不等于不测试');
+    expect(plan?.content).toContain('按需重构并复跑相关测试');
+    expect(plan?.content).toContain('每条已批准需求及验收标准关联到计划任务、实现和验证证据');
+    expect(plan?.content).toContain('SDD 关闭时仍保持同等追踪关系');
+    expect(execute?.content).toContain('而非语法、环境或测试设置错误');
+    expect(execute?.content).toContain('一次只处理一个可观察行为的垂直切片');
+    expect(execute?.content).toContain('优先通过公共接口验证行为');
+  });
   test('阶段说明使用中文自然语言', () => {
     expect(execute?.content ?? '').not.toMatch(/You must|The following|Evidence tier/);
   });

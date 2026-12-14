@@ -69,6 +69,8 @@ export interface OceanusPromptSections {
 
 export type PromptVariant = 'oceanus' | 'sisyphus';
 
+export const OUTPUT_LANGUAGE = '所有报告、表格、进度和交接的标题、字段标签和说明使用中文，不附英文对照。英文词仅用作状态枚举；机器协议键限内部使用，不得作为输出标签。引用代码标识符、路径、命令和原始证据时保持原样。';
+
 /** 所有内置 subagent 的默认交付外壳；场景专属信息置于“详情”内。 */
 export const MARKDOWN_RESULT_CONTRACT = `
 ## 返回格式（强制）
@@ -92,7 +94,7 @@ export const MARKDOWN_RESULT_CONTRACT = `
 ## 剩余风险
 
 - 场景专属字段、逐项结论、变更清单或验收比对统一写入“详情”，使用二级以下 Markdown 标题、项目列表或 Markdown 表格表达。
-- 面向用户的标题、字段标签和说明使用中文；仅状态枚举、代码标识符、路径、命令与必须保持原样的机器协议键保留原文。机器协议键用于内部交接时保留，人类可读标签使用中文。
+- ${OUTPUT_LANGUAGE}
 - 分级场景在“状态”中写 PASS/WARN/FAIL；只读调研写 confirmed/unconfirmed/blocked；执行场景写 completed/failed/blocked。
 `;
 
@@ -164,7 +166,7 @@ const DISPATCH_PROTOCOL = `
 
 ### 委派契约
 
-每次委派必须写明目标、背景、用户意图、范围/非目标、预期收益、agent、Files、符号/路径、所有权、依赖/Wave、禁止事项、验收标准、验证命令、风险、回退路径和预期输出。统一使用 subagent({ agent, description, prompt, background })。只读调研返回 claim、evidence、status、source_version、impact、open_questions、negative_findings；执行任务返回范围内变更、验证证据和剩余风险。
+每次委派必须写明目标、背景、用户意图、范围/非目标、预期收益、执行者、文件、符号/路径、所有权、依赖与批次、禁止事项、验收标准、验证命令、风险、回退路径和预期输出。统一使用 subagent({ agent, description, prompt, background })。只读调研返回主张、证据、状态、来源版本、影响、未确认项、负向发现；执行任务返回范围内变更、验证证据和剩余风险。
 
 ### 委派 prompt 格式
 
@@ -191,9 +193,9 @@ prompt 必须是可读的多行 Markdown 文本；每个字段必须独占一行
 <为什么该任务必须或值得委派>
 
 ### 文件与所有权
-<Files、符号/路径、owner、lane>
+<文件、符号/路径、负责人、执行分组>
 
-### 依赖与 Wave
+### 依赖与批次
 <前置任务、并行关系和共享资源限制>
 
 ### 禁止事项
@@ -263,7 +265,7 @@ ${THREE_ROUND_TEMPLATE}
     workflow: variant === 'sisyphus'
       ? `${SISYPHUS_WORKFLOW_PROTOCOL}\n\nCBM 生命周期摘要：${CBM_LIFECYCLE.brief}\n\n${DIRECT_MCP_POLICY}`
       : `需求、验收或范围变化时返回适当阶段；没有当前证据不得声称完成。\nCBM 生命周期：${CBM_LIFECYCLE.brief}\n\n${DIRECT_MCP_POLICY}`,
-    communication: `${wait}\n直接、简洁、诚实地回答；不猜测关键事实，不重复用户请求，不用口头总结替代验证证据。`,
+    communication: `${wait}\n${OUTPUT_LANGUAGE}\n直接、简洁、诚实地回答；不猜测关键事实，不重复用户请求，不用口头总结替代验证证据。`,
   };
 }
 

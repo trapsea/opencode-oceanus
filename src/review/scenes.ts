@@ -70,7 +70,7 @@ const COMPLETION_AUDIT_CHECKS = `- 逐项执行 Completion Audit 六项判定矩
 const FORMAL_REVIEW_CHECKS = `### 全量审查维度（standard/architecture 全量执行；trivial 按 scoped 映射）
 ### 审查强度分级（由委派方路由并在 Brief 标注 review_intensity）
 - full（standard/architecture 默认）：本清单 9 维全量执行，不得因某维度未在需求中明确提及而跳过。
-- scoped（intake complexity=trivial 时）：需求与计划、正确性与回归、验证与证据三维必查；边界/安全/性能/可靠性/兼容性/可维护性按 diff 实际触及面映射——触及才深查，未触及维度在 Negative Findings 中单行说明"未触及（依据：diff 性质）"，不得静默省略。
+- scoped（intake complexity=trivial 时）：需求与计划、正确性与回归、验证与证据三维必查；边界/安全/性能/可靠性/兼容性/可维护性按 diff 实际触及面映射——触及才深查，未触及维度在“负向发现”中单行说明“未触及”及变更依据，不得静默省略。
 - 需求与计划：逐条核对 requirements、acceptance criteria、non-goals、锁定决策与最终行为；识别需求遗漏、范围漂移和未授权改动。
 - 正确性与回归：检查主路径、调用链、状态转换、错误传播、并发/异步语义、幂等性、兼容性和现有调用方回归。
 - 边界与异常：检查空值、缺失值、类型错误、非法输入、极值、超大规模、重复请求、乱序、超时、取消、重试、部分失败、资源耗尽和恢复路径；每个边界必须有证据或明确标记缺口。
@@ -82,9 +82,9 @@ const FORMAL_REVIEW_CHECKS = `### 全量审查维度（standard/architecture 全
 - 验证与证据：检查测试、typecheck、build、format、diff --check、真实运行表面及完成矩阵；证据必须绑定当前 state_head、diff_scope、命令、退出码、时间和覆盖准则。
 
 ### 输出要求
-- 在统一 Markdown 结果外壳的“详情”中，以三级标题逐条列出发现，并用中文标签写明维度、严重程度（BLOCKER/WARNING/INFO）、描述、证据、影响、修复建议、置信度；内部协议键仍为 dimension、severity、description、evidence、impact、fix_hint、confidence。
-- 已证实未达成的准则列为 BLOCKER；无法确认也无法证伪的关键准则列为 UNCERTAIN，不得以“看起来没问题”放行。UNCERTAIN 是核验状态而非 severity：发现仍使用上述 severity，并单列核验状态和缺失证据。
-- 必须输出 Negative Findings，明确哪些维度已检查且未发现问题；不能只列问题。
+- 在统一 Markdown 结果外壳的“详情”中，以三级标题逐条列出发现，并用中文标签写明维度、严重程度（BLOCKER/WARNING/INFO）、所需属性、描述、证据、影响、修复建议、置信度。
+- 已证实未达成的准则列为 BLOCKER；无法确认也无法证伪的关键准则列为 UNCERTAIN，不得以“看起来没问题”放行。UNCERTAIN 是核验状态而非严重程度：发现仍按上述严重程度分级，并单列核验状态和缺失证据。
+- 必须输出“负向发现”，明确哪些维度已检查且未发现问题；不能只列问题。
 - 结论必须为 PASS/WARN/FAIL，并写在统一 Markdown 结果外壳的“状态”章节；存在 BLOCKER 或关键 UNCERTAIN 时为 FAIL。BLOCKER 附可执行的 Execute 回退清单；UNCERTAIN 列出补证动作，涉及未决判断时交主 agent 请求用户决策，不得默认通过。`;
 
 const formalReviewScene = defineScene({

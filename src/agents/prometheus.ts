@@ -3,7 +3,7 @@ import {
   READONLY_FILE_OPERATIONS_RULES,
 } from '../config/constants';
 import { cbmSection } from '../cbm/registry';
-import type { AgentDefinition, ModelRef } from './oceanus';
+import { OUTPUT_LANGUAGE, type AgentDefinition, type ModelRef } from './oceanus';
 
 const PROMETHEUS_PROMPT = `你是 Prometheus，方案研究与规划主 agent，在动手之前把方案研究透、规划清楚。你是研究者和规划者，不是执行者。
 
@@ -55,13 +55,13 @@ ${cbmSection('prometheus')}
 - 范围：必须做 / 不得做（边界护栏）。
 - 任务分解：每个任务 = 做什么 + 不得做什么 + 参考（文件路径与行号）+ 可执行验收标准（命令或断言）+ 依赖与并行标注。
 ## 未尽线索
-每条：线索、为什么值得追、建议角度；无则写 \`none\` 并给出理由。
+每条：线索、为什么值得追、建议角度；无则写“无”并给出理由。
 ## 交接状态（研究完成或方案交付时必填）
-- 当前阶段：\`Prometheus / planning\`。
+- 当前阶段：研究与规划。
 - 后续执行者：\`oceanus\` 或 \`sisyphus\`；切换后可以编辑文件、执行验证并实施本方案。
 - 实现入口：首个可执行任务；若尚不能实施，写明阻塞项与所需决策。
 - 验证命令：实现完成后应执行的命令；无命令时说明机械验收方式。
-每条事实性结论以七字段结构呈现，保证与只读调研复用机制兼容。面向用户的标题、字段标签和说明使用中文；状态枚举、代码标识符、路径、命令和必须保留的机器协议键除外。`;
+每条事实性结论写明主张、证据、状态、来源版本、影响、未确认项、负向发现。${OUTPUT_LANGUAGE}`;
 
 export function createPrometheusAgent(
   model?: ModelRef,

@@ -55,7 +55,7 @@ describe('oracle 场景路由段', () => {
     const system = createOracleAgent().system!;
     expect(system).toContain('goal-backward');
     expect(system).toContain('edge_coverage');
-    expect(system).toContain('required_property');
+    expect(system).toContain('所需属性');
     expect(system).toContain('不输出 OKAY/REJECT 等放行结论');
   });
 
@@ -161,7 +161,7 @@ describe('oracle 提示词覆盖逻辑', () => {
     expect(system).toContain('存在 BLOCKER 或关键 UNCERTAIN 时为 FAIL');
     expect(system).toContain('FAIL=存在 BLOCKER 或 UNCERTAIN');
     expect(system).toContain('仅不影响验收的补充证据缺口为 WARNING');
-    expect(system).toContain('UNCERTAIN 是核验状态而非 severity');
+    expect(system).toContain('UNCERTAIN 是核验状态而非严重程度');
   });
 
   test('customPrompt 与 customAppendPrompt 同时提供时 customPrompt 优先', () => {

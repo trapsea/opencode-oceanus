@@ -51,8 +51,8 @@ humanReview: required
      - 取值：\`ui-pixel\`（像素敏感还原/品牌视觉，对应 observer L4）| \`ui-standard\`（常规页面/组件，对应 L3）| \`interaction\`（交互逻辑为主，无视觉还原诉求）| \`none\`（非前端）。
      - 拿不准是否涉前端时一律判定为涉前端（保守让批问项出现），但 \`browser_verify\` 默认推荐仍为关闭，由用户决定。
    - 实现类任务用一次 \`question\` 批量询问 SDD、TDD、Review 循环执行三项；**\`frontend_scope ≠ none\` 且配置未禁用时同一批问追加第四项 browser_verify（浏览器渲染验证：经选定工具做渲染截图、视觉 diff、token 核对与交互断言；工具选择与降级口径以 browser skill 为唯一来源）**；默认推荐均关闭，漏答或含糊项回落关闭并记录，不补问；Trivial 实现任务也必须完成这次批问。
-   - **SDD**：开启则落盘 spec/plan/progress/review。
-   - **TDD**：开启则采用 RED → GREEN。
+   - **SDD**：以已确认的需求和验收为依据追踪计划、实现及验证；开启则落盘 spec/plan/progress/review，关闭仍执行六阶段并在会话内保留交接与证据，不额外落盘。
+   - **TDD**：开启则对可测试行为逐项执行 RED → GREEN → REFACTOR；关闭不等于不测试，仍按证据等级验证。SDD 与 TDD 是独立选择，可组合使用。
    - **Review 循环执行（review_loop）**：开启则 Review 发现 BLOCKER 后自动修复并重新 Review（复审闭环，最多 3 轮，通过才进入 Finish）；关闭（默认）则一次性修复全部 BLOCKER 并取得当前状态验证证据后直接进入 Finish，不重新 Review。
    - **browser_verify（仅 \`frontend_scope ≠ none\` 时出现在批问中；非前端实现任务记录 \`not_asked: non-frontend\`）**：开启则后续任何阶段的浏览器验证操作（Plan 编写验证步骤、Execute 取证、Review 复审）前必须先加载 browser skill，再按实际能力选择工具；关闭（默认）则与无浏览器验证时完全一致。没有合适工具时记录原因并按协议降级。插件配置 \`agentBrowser.enabled=false\` 时该项一律跳过并记录 \`not_available: disabled-by-config\`。
    - **能力级总开关与批问的关系**：插件配置 \`agentBrowser.enabled\`（默认 true）控制验收入口与 CLI 探测（setup 不判断其他工具是否连接）；批问决定的是**本任务**是否启用——能力关 → 批问不出现第四项；能力开 + 非前端 → \`not_asked: non-frontend\`；能力开 + 前端 → 正常批问。
@@ -60,9 +60,9 @@ humanReview: required
 11. **Fail-open**：CBM 调用失败、超时或返回 \`in-progress\` 时不得阻塞 intake；记录状态、错误/超时信息和残余风险，继续使用可用的文件读取、grep 等方式完成报告。不得伪造索引成功。
 12. **交接**：形成结构化 \`intake_report\`，其中必须包含需求清晰度、硬阻塞项、结构化假设和执行配置。硬阻塞非空时停留 Intake，先自行补查，确需用户决策时澄清；补齐并重新通过门禁后才交给 discuss，无需为交接向用户重复打印完整报告。非代码任务也必须交接分类与交付要求。
 
-## intake_report 格式
+## 需求报告（内部记录）
 
-报告至少包含：
+以下字段名仅用于内部记录。对外只用中文标签，如“任务类型、目标、范围、验收标准、阻塞项、执行配置、下一步”，不得附英文键名。报告至少包含：
 
 - \`task_type\`: \`code\`、\`non-code\` 或 \`mixed\`；
 - \`frontend_scope\`：\`ui-pixel\`、\`ui-standard\`、\`interaction\` 或 \`none\`（判定信号与取值见步骤 9 前端范围判定；非实现类任务标注不适用）；
@@ -87,6 +87,9 @@ humanReview: required
 - 技术环境调研仅读取说明文档与构建配置，不安装依赖、不执行构建命令；无法确认的环境事实按 \`Unclear\` 记录并列入 open_questions，不伪造环境结论。
 - CBM 失败、超时、in-progress 一律 fail-open，并诚实记录，不把失败标记为成功。
 - 报告完成后必须交给 discuss，不得跳过 discuss 的需求澄清与方案总批准（Trivial 为开工确认形式）；执行配置批问不得在 discuss 重复执行。
+
+## 阶段切换（仅限六阶段主流程）
+配置答复不是任务结束。记录配置、完成需求核对且硬阻塞为空后，先输出简洁的“需求确认”摘要：任务类型、目标、范围与非目标、约束、验收标准、执行配置、阻塞项，无内容的项写“无”，不粘贴完整内部报告。同一轮随后发一行中文进度“需求已确认，进入方案讨论。”并调用 skill({ id: "oceanus-discuss" })，读取返回内容并执行；不得直接规划、实现或等待用户说继续。
 `,
 };
 

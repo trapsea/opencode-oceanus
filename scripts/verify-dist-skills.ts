@@ -30,7 +30,7 @@ const SKILL_ANCHORS: Record<
   },
   'oceanus-discuss': {
     must: [
-       /claim|evidence|status|source_version|impact|open_questions|negative_findings/,
+       /回收后台调研/,
        /CBM 检索顺序|cbm_search_graph|cbm_trace/,
       /全量索引|不.*(索引|触发)/,
     ],
@@ -159,6 +159,25 @@ async function main() {
     }
 
     const content: string = matches[0].content ?? '';
+    const next = SKILL_NAMES[SKILL_NAMES.indexOf(name) + 1];
+    const transition = content.split('## 阶段切换（仅限六阶段主流程）')[1] ?? '';
+    const target = transition.match(/skill\(\{ id: "([^"]+)" \}\)/)?.[1];
+    if (target !== next || (next && !registeredSkills.some((s) => s.id === target))) {
+      failures.push(`[${name}] 下一阶段应为 ${next ?? '结束'}，实际为 ${target ?? '无'}`);
+    }
+    const summaryAnchors: Record<string, string[]> = {
+      'oceanus-intake': ['需求确认', '任务类型', '验收标准', '阻塞项', '无内容的项写“无”'],
+      'oceanus-discuss': ['方案确认', '推荐方案', '排除项', '验收方式', '无内容的项写“无”'],
+      'oceanus-plan': ['计划概览', '任务表', '验证入口', '无内容的项写“无”'],
+      'oceanus-execute': ['变更摘要', '修改的文件与内容', '前后变化', '验证结果'],
+      'oceanus-review': ['审查摘要', '审查结论', '关键发现', '验证证据摘要'],
+    };
+    for (const anchor of summaryAnchors[name] ?? []) {
+      if (!transition.includes(anchor)) failures.push(`[${name}] 阶段切换缺少输出约定: ${anchor}`);
+    }
+    if (name === 'oceanus-finish' && !content.includes('输出简洁交付摘要')) {
+      failures.push('[oceanus-finish] 缺少简洁交付摘要约定');
+    }
     const anchors = SKILL_ANCHORS[name];
 
     for (const re of anchors.must) {
@@ -194,6 +213,7 @@ async function main() {
     if (categories.get(name) !== 'support') failures.push(`[${name}] category 必须为 support`);
   }
   const prompt = String(registeredAgents.get('sisyphus')?.system ?? '');
+  if (!prompt.includes('skill({ id: "oceanus-intake" })')) failures.push('缺少首阶段工具调用指令');
   const stages = ['intake', 'discuss', 'plan', 'execute', 'review', 'finish'];
   const sequence = new RegExp(stages.join('[\\s\\S]{0,240}'), 'i');
   if (!sequence.test(prompt)) failures.push('[sisyphus] system prompt 六阶段顺序不完整或顺序错误');

@@ -40,11 +40,51 @@ describe('Sisyphus 工作流澄清契约', () => {
     ]) {
       expect(prompt).toContain(`\`${field}\``);
     }
-    expect(prompt).toContain('正常阶段切换默认不向用户输出固定 Markdown 交接报告');
+    expect(prompt).toContain('不向用户打印内部完整报告或固定 Markdown 交接外壳');
+    expect(prompt).toContain('**需求确认**（Intake）');
+    expect(prompt).toContain('**方案确认**（Discuss）');
+    expect(prompt).toContain('**计划概览**（Plan）');
+    expect(prompt).toContain('**变更摘要**（Execute）');
+    expect(prompt).toContain('**审查摘要**（Review）');
+    expect(prompt).toContain('**交付摘要**（Finish）');
+    expect(prompt).toContain('修改的文件与内容、前后变化');
+    expect(prompt).toContain('关键发现、验证证据摘要');
+    expect(prompt).toContain('摘要后紧接着在同一轮调用下一阶段的 skill 工具');
+    expect(prompt).not.toContain('每次切换只发一行中文进度');
     expect(prompt).toContain('SDD 关闭时不为交接额外创建文件');
     expect(prompt).toContain('会话内记录不保证隐藏或跨会话持久化');
     expect(prompt).toContain('无法恢复时如实说明，不得伪造状态');
     expect(prompt).not.toContain('每次阶段切换必须以统一 Markdown 结果外壳输出');
+    expect(prompt).toContain('不并行预加载');
+  });
+
+  test('逐个解析阶段末尾的实际调用目标，覆盖正常推进、复审和修复直通', () => {
+    const names = ['intake', 'discuss', 'plan', 'execute', 'review', 'finish'];
+    const transition = (name: string) =>
+      skill(`oceanus-${name}`).content.split('## 阶段切换（仅限六阶段主流程）')[1] ?? '';
+    for (const [index, name] of names.slice(0, -1).entries()) {
+      const text = transition(name);
+      expect(text).toContain('一行中文进度');
+      expect(text.match(/同一轮[\s\S]*?skill\(\{ id: "([^"]+)" \}\)/)?.[1]).toBe(`oceanus-${names[index + 1]}`);
+    }
+    for (const [name, summary] of [
+      ['intake', '需求确认'], ['discuss', '方案确认'], ['plan', '计划概览'],
+    ] as const) {
+      expect(transition(name)).toContain(summary);
+      expect(transition(name)).toContain('无内容的项写“无”');
+    }
+    expect(transition('execute')).toContain('变更摘要');
+    expect(transition('execute')).toContain('前后变化');
+    expect(transition('execute')).not.toContain('不额外输出阶段摘要');
+    expect(transition('review')).toContain('审查摘要');
+    expect(transition('review')).toContain('关键发现');
+    expect(transition('review')).not.toContain('不额外输出阶段摘要');
+    expect(transition('intake')).toContain('硬阻塞为空');
+    expect(transition('discuss')).toContain('方案已明确批准');
+    expect(transition('execute')).toMatch(/复审循环关闭.*矩阵全绿.*oceanus-finish/);
+    expect(transition('review')).toMatch(/UNCERTAIN.*暂停.*BLOCKER.*oceanus-execute/);
+    expect(skill('oceanus-finish').content).not.toContain('skill({');
+    expect(skill('oceanus-finish').content).toContain('输出简洁交付摘要');
   });
 
   test('已批准方案自动推进，真实决策与不可逆操作仍受保护', () => {

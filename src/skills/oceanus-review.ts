@@ -82,7 +82,7 @@ Review 是 Execute 完成后的正式审查阶段；Intake、discuss、Plan 和 
 5. **接受前验证**——对于任何发现，在采取行动前用证据（阅读代码、运行检查）确认它。
 6. **分级路由正式委派给 @oracle**——按双信号路由审查强度，并把路由判据与 \`review_intensity\` 标注写入 review 报告：
    - **docs-only diff**（沿用步骤 1 判定：仅 Markdown、注释或文案且不影响代码契约）→ 委派 \`diff-review\` 场景（\`review_intensity: light\`）：范围核对、证据映射与文档底线（相对链接有效、与源码事实不矛盾、无计划外越界文件）；发现影响代码契约的内容时升级回 \`review\` 全量并说明依据。
-   - **intake complexity=trivial** → 委派 \`review\` 场景（\`review_intensity: scoped\`）：按场景注册表 scoped 维度映射执行——需求与计划、正确性与回归、验证与证据必查，其余维度按 diff 实际触及面映射，未触及维度在 Negative Findings 中单行说明依据。
+   - **intake complexity=trivial** → 委派 \`review\` 场景（\`review_intensity: scoped\`）：按场景注册表 scoped 维度映射执行——需求与计划、正确性与回归、验证与证据必查，其余维度按 diff 实际触及面映射，未触及维度在“负向发现”中单行说明依据。
    - **standard/architecture，或任一判据缺失/不可判定** → 委派 \`review\` 场景（\`review_intensity: full\`）：9 维全量执行，不得因某维度未在需求中明确提及而跳过性能、安全、边界、可靠性或兼容性审查。
    - 任何分级都保留 graded 契约（PASS/WARN/FAIL）、fresh-session 独立性与 BLOCKER/UNCERTAIN 处置语义；不存在零审查放行路径。
 7. **完成审计**——Review/Completion Audit 只在正式 Review 中执行；已知声明未经验证时，不得进入 Finish。
@@ -110,9 +110,9 @@ Review 的正式审查由 Oracle 只读执行，不修改代码、不运行 task
 - **咨询性发现不会转移职责**——如果某项发现仅检查实现是否偏离 plan，将其记录为咨询性发现，并保持上述主要审查职责不变。
 
 ## 完成矩阵（固定格式）
-审查报告必须逐行使用 \`criterion -> evidence -> status -> gap/next action\`：
+审查报告必须逐行使用中文列名。证据字段依次显示为“命令、退出码、执行时间、版本、变更范围、覆盖项、新鲜度”，下文的内部键名不得出现在报告标签中。
 \`\`\`markdown
-| criterion | evidence（命令/输出或当前 diff 状态） | status | gap / next action |
+| 验收准则 | 证据（命令、输出或当前变更状态） | 状态 | 缺口与下一步 |
 |---|---|---|---|
 \`\`\`
 逐条覆盖 \`requirements acceptance criteria\`、\`edge_coverage\`（每个 \`specified/backstop\` 边界有证据，\`dismissed/deferred\` 有理由）、Plan 每个 Task \`acceptance criteria\`、可观察行为（\`truths\` 逐条核验：每个可观察行为有当前证据）、禁止行为（\`prohibitions\` 逐条核验：没有违规证据）、锁定决策（\`D-ID\` 覆盖核验：每个锁定决策有证据证明其完整交付，排除项未混入）、代码格式审查、以及测试、构建、\`real-surface\` 证据；每条 \`evidence\` 至少记录 \`command\`、\`exit_code\`、\`executed_at\`、\`state_head\`、\`diff_scope\`、\`covers\` 和 \`freshness\`；缺口必须具体指出缺哪个准则和证据，BLOCKER 回退 Execute，UNCERTAIN 阻塞并请求用户决策，WARNING 记录后可继续，不得只写 \`review failed\`。browser_verify 开启的前端任务：复审此类 truths 前先加载 browser skill。CLI 记录命令与真实退出码；MCP/宿主以工具名和脱敏操作填 command，exit_code 标不适用，另记返回状态、预期与实测断言、时间、适用的可读截图路径，不伪造退出码。浏览器验证降级任务（\`browser_verify: degraded\`）的渲染类验收证据缺口按 UNCERTAIN 处理并请求用户决策，不得默认通过。
@@ -142,6 +142,10 @@ Review 的正式审查由 Oracle 只读执行，不修改代码、不运行 task
 - **CBM 边界**：对变更入口与影响面做独立验证，以实际 diff 为准，并与 plan 的 impact_estimate 普通对比；CBM 不可用时明确记录降级证据。
 - **CBM 预算与 fail-open**：纯文档 diff 不初始化；非文档 diff 遵守 30s + 最多一次 60s 重试、总预算 90s。失败只标记 \`cbm: stale\` 并用 grep/read+手工 diff 继续，不能把 CBM 故障当作 Review 失败。
 - 在将任何任务标记为真正完成前执行完成审计；缺口（未覆盖准则）应退回 execute，不得接受。
+
+## 阶段切换（仅限六阶段主流程）
+审查接受、矩阵全绿、任务全部完成且证据新鲜时，先输出简洁的“审查摘要”：审查结论（状态枚举 PASS/WARN/FAIL）、关键发现、验证证据摘要、剩余风险或待处理项，无内容的项写“无”，不展开完整矩阵报告。同一轮随后发一行中文进度“审查通过，进入交付汇总。”并调用 skill({ id: "oceanus-finish" })，读取返回内容并执行。
+存在 UNCERTAIN 或达到重试上限时按暂停规则处理；否则有 BLOCKER 时同样先输出简洁审查摘要（结论 FAIL，列关键阻塞项和证据缺口），再改发“审查发现阻塞项，返回执行阶段修复。”并调用 skill({ id: "oceanus-execute" })，传递完整清单和轮次。
 `,
 };
 

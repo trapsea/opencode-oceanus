@@ -16,9 +16,9 @@ export interface FinishDecision { complete: boolean; gaps: string[] }
 
 export function decideFinish(input: FinishInput): FinishDecision {
   const gaps: string[] = [];
-  if (input.review !== 'accepted') gaps.push(`Review ${input.review}`);
-  if (input.completion !== 'green') gaps.push(`Completion Matrix ${input.completion}`);
-  if (input.ledger !== 'complete') gaps.push(`ledger ${input.ledger}`);
+  if (input.review !== 'accepted') gaps.push(`审查 ${input.review}`);
+  if (input.completion !== 'green') gaps.push(`完成矩阵 ${input.completion}`);
+  if (input.ledger !== 'complete') gaps.push(`任务记录 ${input.ledger}`);
   if (input.evidence !== 'fresh') gaps.push(`证据 ${input.evidence}`);
   return { complete: gaps.length === 0, gaps };
 }
@@ -46,7 +46,7 @@ humanReview: none
 
 Sisyphus 主 Agent 持有最终交付上下文；不委派任何 agent。
 
-所有任务均在当前目录完成；finish 只做状态与交付证据汇总。
+所有任务均在当前目录完成；本阶段为终点，只做状态与交付证据汇总，不再加载下一阶段。输出简洁交付摘要：已完成内容、验证结果、未完成项与残余风险；使用中文标题和字段名，状态枚举保留原值。
 
 以下判定是提示词契约：纯函数测试只验证函数本身，不代表宿主实际调用该函数或存在程序强制门禁。
 

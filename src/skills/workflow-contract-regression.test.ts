@@ -19,7 +19,7 @@ describe('阶段交接与输出契约回归', () => {
   test('依赖须成功，计划绑定与脏工作区证据可核验', () => {
     expect(OCEANUS_EXECUTE_SKILL.content).toContain('依赖必须为 `completed` 且验证通过');
     expect(OCEANUS_EXECUTE_SKILL.content).toContain('内容哈希或可复现快照标识');
-    expect(OCEANUS_PLAN_SKILL.content).toContain('**Goal/Context**');
+    expect(OCEANUS_PLAN_SKILL.content).toContain('**目标与背景**');
     expect(OCEANUS_PLAN_SKILL.content).toContain('结构化会话记录引用');
     expect(OCEANUS_REVIEW_SKILL.content).toContain('未跟踪文件的内容哈希');
   });

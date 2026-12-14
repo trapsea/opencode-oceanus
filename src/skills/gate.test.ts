@@ -84,8 +84,8 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
     expect(discussContent).toContain('决策 ID 化');
     expect(discussContent).toContain('锁定决策');
     expect(discussContent).toContain('自由裁量');
-    expect(discussContent).toContain('排除项（Deferred Ideas）');
-    expect(content).toContain('Decisions: <覆盖的锁定决策 D-ID 列表');
+    expect(discussContent).toContain('### 排除项');
+    expect(content).toContain('决策：<覆盖的锁定决策编号列表');
     expect(content).toContain('四源覆盖审计');
     expect(content).toContain('无 D-ID 可追溯');
   });
@@ -119,8 +119,8 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
     expect(content).toContain('验证命令接地规则');
     expect(content).toContain('grep 卫生');
     expect(content).toContain('注释文本纪律');
-    expect(content).toContain('Preconditions（可选');
-    expect(content).toContain('可观察行为（truths）');
+    expect(content).toContain('前置条件（可选');
+    expect(content).toContain('## 可观察行为');
     expect(content).toContain('调研深度分级');
     expect(reviewContent).toContain('可观察行为（`truths` 逐条核验');
   });
@@ -218,8 +218,8 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
   });
 
   test('Plan 全局约束从 spec 章节双向锚定', () => {
-    expect(content).toContain('spec「全局约束」章节逐字复制');
-    expect(content).toContain('spec 无该章节时先回 Discuss 补齐');
+    expect(content).toContain('需求规格「全局约束」章节逐字复制');
+    expect(content).toContain('无该章节时先回讨论阶段补齐');
   });
 
   test('需求澄清包含结构化上下文、歧义评分与硬阻塞', () => {
@@ -236,27 +236,27 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
     expect(discussContent).toContain('backstop');
     expect(discussContent).toContain('works_when');
     expect(discussContent).toContain('fails_when');
-    expect(discussContent).toContain('prohibitions');
+    expect(discussContent).toContain('## 禁止行为');
   });
 
   test('discuss 设计报告含需求三字段、全局约束与 pass/fail 验收', () => {
-    expect(discussContent).toContain('## 需求（requirements）');
+    expect(discussContent).toContain('## 需求\n');
     expect(discussContent).toContain('R-01');
-    expect(discussContent).toContain('- Current：');
-    expect(discussContent).toContain('- Target：');
-    expect(discussContent).toContain('- Acceptance：');
+    expect(discussContent).toContain('- 现状：');
+    expect(discussContent).toContain('- 目标：');
+    expect(discussContent).toContain('- 验收：');
     expect(discussContent).toContain('## 全局约束');
-    expect(discussContent).toContain('Plan 头「全局约束」节从本节逐字复制');
-    expect(discussContent).toContain('acceptance_criteria 落');
+    expect(discussContent).toContain('计划头「全局约束」节从本节逐字复制');
+    expect(discussContent).toContain('验收条件落「测试与验收标准」');
     expect(discussContent).toContain('判据只有 pass/fail 两态');
-    expect(discussContent).toContain('每条 R 至少一条验收、每条验收回指 R-ID');
+    expect(discussContent).toContain('每条需求至少一条验收、每条验收回指需求编号');
   });
 
   test('Plan 包含 Oracle advisory、schema 门禁和三轮修订闭环', () => {
     expect(content).toContain('关键字段 schema 门禁');
     expect(content).toContain('独立 Oracle advisory');
     expect(content).toContain('三轮修订闭环');
-    expect(content).toContain('required_property');
+    expect(content).toContain('维度、严重程度、所需属性、描述、证据、修复建议');
   });
 
   test('Review 复用边界、truths 与 prohibitions 矩阵', () => {
