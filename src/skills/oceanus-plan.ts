@@ -16,7 +16,7 @@ entry: spec 已批准
 exit: 计划自查完成
 failure: 记录缺口并修订计划
 verification: 计划状态可审计
-humanReview: required
+humanReview: conditional
 description: 第 3 阶段 — 计划：读取已批准 spec，映射文件结构、拆分细粒度任务（含真实代码与逐步验证）、维护 ledger 并完成计划自查；复杂架构可按需请求 Oracle advisory。
 ---
 
@@ -29,6 +29,8 @@ description: 第 3 阶段 — 计划：读取已批准 spec，映射文件结构
 ## 目标
 
 把已批准 spec 转化为一份**零上下文可执行**的实现计划：假设执行者完全没有本仓库上下文，只读自己的 Task 就能动手。每个任务包含确切文件路径与行号、真实代码块、逐步 checkbox 和带预期输出的验证命令。
+
+非实现类任务使用同一阶段，但计划只读研究动作、资料范围、交付物、来源及可审计核验步骤；代码块、修改文件、构建和测试不适用时明确标记不适用，不得虚构 diff 或实现任务。
 
 ## 步骤
 
@@ -63,7 +65,7 @@ description: 第 3 阶段 — 计划：读取已批准 spec，映射文件结构
 **目标**：<一句话>
 **架构**：<2-3 句>
 **技术栈**：<关键技术/库>
-**Spec**：.oceanus/spec/<唯一文件>.md
+**Spec**：<SDD 开启时的唯一文件路径；关闭时可定位、唯一的结构化会话记录引用>
 
 ## 全局约束
 
@@ -74,7 +76,7 @@ description: 第 3 阶段 — 计划：读取已批准 spec，映射文件结构
 
 <目标反推：目标达成为真时，哪些行为可观察、哪些文件必须存在、哪些连接必须接通。
 每条一行、可被 review 独立核验；这是 Completion Audit 的逐条锚点，不是泛泛的验收重述。
-browser_verify 开启的前端任务：编写此类 truths 前先加载 agent-browser skill（命令映射唯一来源），交互/渲染类 truths 写成 agent-browser 可取证形式（如 get styles 断言值、find role … click 后的 snapshot 状态）。>
+browser_verify 开启的前端任务：编写此类 truths 前先加载 browser skill，写明目标页面、所需能力、工具调用或 CLI 命令、预期状态与证据路径；交互后重新读取状态。>
 ~~~
 
 ## 任务结构（固定模板）
@@ -83,6 +85,8 @@ browser_verify 开启的前端任务：编写此类 truths 前先加载 agent-br
 
 ~~~markdown
 ### Task N：<组件名>
+
+**Goal/Context**：<任务目标与必要背景>
 
 **Files**：
 - Create: \`exact/path/to/file.ts\`
@@ -105,23 +109,23 @@ browser_verify 开启的前端任务：编写此类 truths 前先加载 agent-br
   Run: 同上
   Expected: PASS
 - [ ] **步骤 5：运行表面验证（如适用）**
-  <命令与预期输出；browser_verify 开启的前端任务：dev server 后台启动 → agent-browser wait --url → screenshot/交互断言，附 Expected>
+  <步骤与预期输出；browser_verify 开启时：复用目标或启动服务 → 等待关键元素 → 截图/交互断言，附 Expected>
 
 **步骤**（TDD 关闭时）：
-- [ ] **步骤 1：编写 characterization 基线测试固定现有行为**
-- [ ] **步骤 2：运行基线确认通过**（现状快照）
+- [ ] **步骤 1：strict 档修改既有行为时编写 characterization 基线测试；新增能力记录不存在既有行为的依据；light 档可测试后置**
+- [ ] **步骤 2：有基线时运行并确认通过；新增能力记录无基线依据，其他档按证据等级记录验证**
 - [ ] **步骤 3：实现变更**（真实代码块）
 - [ ] **步骤 4：运行测试确认通过**
 - [ ] **步骤 5：运行表面验证（如适用）**
-  <同上；browser_verify 开启的前端任务用 agent-browser 命令作为渲染表面验证>
+  <同上；browser_verify 开启的前端任务用选定工具的调用与断言作为渲染表面验证>
 
 Task ID / Dependencies / Preconditions（可选：执行前必须为真的外部事实——环境已配好、前置产物存在、环境变量就绪；不满足即停止上报而非自行猜测）
-Decisions: <覆盖的锁定决策 D-ID 列表；无则写 none；实现 one-way 决策的任务前置用户确认检查点>
-Validation: <command>；Expected: <预期输出>（browser_verify 开启的前端任务可含 agent-browser 断言命令，如 get styles 数值对比、find role … click 后的状态断言）
+Decisions: <覆盖的锁定决策 D-ID 列表；无则写 none；实现 one-way 决策的任务前置授权检查点：核对具体操作、范围及授权有效性，已有明确有效授权则记录复用，否则操作前请求确认>
+Validation: <command>；Expected: <预期输出>（browser_verify 开启的前端任务可含计算样式数值对比、点击后快照状态断言）
 验收标准 / 风险与回滚 / status / owner / wave / updated / 预估 diff 行数
 ~~~
 
-TDD 步骤选择遵循 Intake 执行配置批问的 TDD 开关；未批问时按默认关闭（characterization 基线路径）。
+TDD 步骤选择遵循 Intake 执行配置批问的 TDD 开关；未批问时按默认关闭，strict 档修改既有行为使用 characterization 基线，新增能力记录无既有行为的依据并验证最终状态；light 与 exempt 按对应证据等级执行。
 
 ## 无占位符（计划失败项）
 
@@ -191,7 +195,7 @@ Standard 与 Architecture 计划应提供给 Oracle analysis：已批准的 requ
 
 ## 规则
 
-计划自查完成即可进入 execute。Oracle advisory 是可选建议，不是 gate；不记录、不伪造任何门禁结果。所有 worker 使用当前目录，禁止隔离工作区、分支及 git 操作；每任务以"验证通过 + ledger 终态记录"替代提交步骤。需求或验收标准变化返回 discuss/Plan 并重新确认，修订 spec/plan 后重新自查。`,
+已批准方案范围内，计划自查完成即可自动进入 execute，不再询问是否开始执行或进入下一阶段。新增范围、未获授权的不可逆操作或其他真实决策阻塞仍须请求用户决定。Oracle advisory 是可选建议，不是 gate；不记录、不伪造任何门禁结果。所有 worker 使用当前目录，禁止隔离工作区、分支及 git 操作；每任务以"验证通过 + ledger 终态记录"替代提交步骤。需求或验收标准变化返回 discuss/Plan 并重新确认，修订 spec/plan 后重新自查。`,
 };
 
 export { OCEANUS_PLAN_SKILL };

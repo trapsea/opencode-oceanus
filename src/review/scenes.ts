@@ -82,7 +82,7 @@ const FORMAL_REVIEW_CHECKS = `### 全量审查维度（standard/architecture 全
 - 验证与证据：检查测试、typecheck、build、format、diff --check、真实运行表面及完成矩阵；证据必须绑定当前 state_head、diff_scope、命令、退出码、时间和覆盖准则。
 
 ### 输出要求
-- 在统一 Markdown 结果外壳的“详情”中，以三级标题逐条列出发现，并用 Markdown 列表写明 dimension、severity（BLOCKER/WARNING/INFO）、description、evidence、impact、fix_hint、confidence。
+- 在统一 Markdown 结果外壳的“详情”中，以三级标题逐条列出发现，并用中文标签写明维度、严重程度（BLOCKER/WARNING/INFO）、描述、证据、影响、修复建议、置信度；内部协议键仍为 dimension、severity、description、evidence、impact、fix_hint、confidence。
 - 已证实未达成的准则列为 BLOCKER；无法确认也无法证伪的关键准则列为 UNCERTAIN，不得以“看起来没问题”放行。UNCERTAIN 是核验状态而非 severity：发现仍使用上述 severity，并单列核验状态和缺失证据。
 - 必须输出 Negative Findings，明确哪些维度已检查且未发现问题；不能只列问题。
 - 结论必须为 PASS/WARN/FAIL，并写在统一 Markdown 结果外壳的“状态”章节；存在 BLOCKER 或关键 UNCERTAIN 时为 FAIL。BLOCKER 附可执行的 Execute 回退清单；UNCERTAIN 列出补证动作，涉及未决判断时交主 agent 请求用户决策，不得默认通过。`;

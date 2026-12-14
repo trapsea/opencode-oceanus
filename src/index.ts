@@ -6,7 +6,7 @@ import type { AgentOverrideConfig, PluginConfig } from './config/schema';
 import { loadPluginConfig } from './config/loader';
 import { getAgentBrowserConfig } from './config/utils';
 import { getUserPresetConfigPath, readUserConfig, resolveSessionModelRef, switchPresetOnDisk, type Preset } from './config/presets';
-import { OCEANUS_SKILLS } from './skills';
+import { skillsForBrowser } from './skills';
 import { detectAgentBrowser, installAgentBrowser } from './browser';
 import { createCommands } from './commands';
 import { registerCbmMcp } from './cbm/mcp';
@@ -250,7 +250,7 @@ export async function runSetup(
       name: 'skills',
       run: async () => {
         await ctx.skill.transform((draft) => {
-    for (const skill of OCEANUS_SKILLS) {
+    for (const skill of skillsForBrowser(getAgentBrowserConfig(config).enabled)) {
       const info = {
         id: skill.name,
         name: skill.name,
@@ -475,8 +475,7 @@ export async function runSetup(
       name: 'browser',
       run: () => {
         // agent-browser 能力探测与可选自动安装（agent-browser skill 能力层）。
-        // fail-open：只记日志，任何失败不阻塞 setup；运行时 agent 按
-        // agent-browser skill 文案自行探测，不依赖本阶段结果。
+        // fail-open：只记日志，不阻塞 setup；运行时由 browser skill 按需选工具。
         // autoInstall=true（默认 false）视为用户显式授权，安装 detached 执行
         //（npm 安装 + Chrome for Testing 下载耗时，不阻塞启动）。
         const agentBrowser = getAgentBrowserConfig(config);

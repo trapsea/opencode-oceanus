@@ -4,6 +4,7 @@ import { OCEANUS_INTAKE_SKILL } from './oceanus-intake';
 import { OCEANUS_PLAN_SKILL } from './oceanus-plan';
 import { OCEANUS_DEBUGGING_SKILL } from './oceanus-debugging';
 import { AGENT_BROWSER_SKILL } from './agent-browser';
+import { BROWSER_SKILL } from './browser';
 import { OCEANUS_EXECUTE_SKILL } from './oceanus-execute';
 import { OCEANUS_REVIEW_SKILL } from './oceanus-review';
 import { OCEANUS_FINISH_SKILL } from './oceanus-finish';
@@ -265,14 +266,14 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
   });
 });
 
-describe('agent-browser 安全与门控契约', () => {
-  const browserVerifyContent = AGENT_BROWSER_SKILL.content;
+describe('多工具浏览器安全与门控契约', () => {
+  const browserVerifyContent = BROWSER_SKILL.content;
 
   test('门控边界：off/not_asked/不可用时不触发且行为与现状一致', () => {
     expect(browserVerifyContent).toContain('browser_verify');
     expect(browserVerifyContent).toContain('不触发');
     expect(browserVerifyContent).toContain('完全一致');
-    expect(browserVerifyContent).toContain('严禁在 `browser_verify`=off、not_asked 或能力不可用时执行');
+    expect(browserVerifyContent).toContain('off、not_asked 或 frontend_scope=none 时不触发验收');
     expect(browserVerifyContent).toContain('frontend_scope=none');
   });
 
@@ -280,22 +281,59 @@ describe('agent-browser 安全与门控契约', () => {
     expect(browserVerifyContent).toContain('通用浏览器操作');
     expect(browserVerifyContent).toContain('无需任何执行配置');
     expect(browserVerifyContent).toContain('实验性操作不构成验收证据');
-    expect(browserVerifyContent).toContain('模式一（通用操作）不受此门控影响');
-    expect(browserVerifyContent).toContain('只读 agent（explorer/librarian/oracle）只运行无落盘命令');
+    expect(browserVerifyContent).toContain('只读代理不得越权');
+    expect(browserVerifyContent).toContain('不自动重放提交');
+    expect(browserVerifyContent).toContain('只关闭本任务创建的');
+  });
+
+  test('按目标与能力选择，已指定的宿主缺失时不得跨环境替代', () => {
+    for (const rule of [
+      '仅 Browse 可用时，经授权且满足断言即可使用，无需安装 CLI',
+      '仅 CLI 可用时使用隔离会话',
+      '先加载 browse:browse',
+      'status 确认 connected',
+      'OpenChamber',
+      'OpenCode Desktop',
+      '未附着、无权限或目标不明确',
+      '不以新页面替代',
+      'not_available: disabled-by-config，不自动换工具',
+    ]) expect(browserVerifyContent).toContain(rule);
+  });
+
+  test('CLI 保留借用页面，不能附着时停止，仅新目标使用隔离会话', () => {
+    const cli = AGENT_BROWSER_SKILL.content;
+    expect(cli).toContain('复用原会话与标签页');
+    expect(cli).toContain('不得为初始化执行 open、刷新或重导航，不关闭借用会话');
+    expect(cli).toContain('无法安全附着或目标不唯一：停止');
+    expect(cli).toContain('不新建替代页面');
+    expect(cli).toContain('仅在没有指定已有目标且需要新页面时，新建任务专属隔离会话');
+    expect(cli).toContain('close 关闭自建会话');
+  });
+
+  test('非 CLI 证据不虚构退出码，缺失的视觉证据不得放行', () => {
+    expect(reviewContent).toContain('exit_code 标不适用');
+    expect(browserVerifyContent).toContain('路径不可读时，视觉项未验证');
+    expect(browserVerifyContent).toContain('普通截图不能代替像素 diff');
+    expect(browserVerifyContent).toContain('UNCERTAIN');
+    expect(executeContent).toContain('无法共享原页面时由主会话取证');
   });
 
   test('防静默安装：探测优先 + 用户确认门', () => {
-    expect(browserVerifyContent).toContain('**不得静默安装**');
-    expect(browserVerifyContent).toContain('严禁未经用户确认静默安装');
-    expect(browserVerifyContent).toContain('command -v agent-browser');
-    expect(browserVerifyContent).toContain('npm ls -g agent-browser');
+    expect(browserVerifyContent).toContain('选中后先加载 agent-browser skill');
+    expect(intakeContent).toContain('不访问页面、不安装');
+    const cli = AGENT_BROWSER_SKILL.content;
+    expect(cli).toContain('先加载 browser skill');
+    expect(cli).toContain('**不得静默安装**');
+    expect(cli).toContain('严禁未经用户确认静默安装');
+    expect(cli).toContain('command -v agent-browser');
+    expect(cli).toContain('npm ls -g agent-browser');
   });
 
   test('fail-open 降级与循环预算口径', () => {
     expect(browserVerifyContent).toContain('fail-open');
     expect(browserVerifyContent).toContain('browser_verify: degraded');
     expect(browserVerifyContent).toContain('≤3 轮');
-    expect(browserVerifyContent).toContain('不阻塞任务、不伪称已做浏览器验证');
+    expect(browserVerifyContent).toContain('不阻塞其他工作，不伪称已验证');
   });
 
   test('上下文隔离与证据落盘约定', () => {
@@ -304,17 +342,16 @@ describe('agent-browser 安全与门控契约', () => {
     expect(browserVerifyContent).toContain('@observer');
   });
 
-  test('阶段 skill 对 agent-browser 的引用必须是显式加载指令（防上下文断链）', () => {
-    // skill 内容不会自动注入上下文（autoinvoke 默认关闭），
-    // 各 browser_verify 门控场景的 skill 文案必须包含"加载 agent-browser skill"
-    // 明确指令，不允许只写"见 agent-browser skill"式文档引用。
-    expect(intakeContent).toContain('先加载 agent-browser skill');
+  test('阶段与视觉流程必须显式加载统一入口，不得直接绑定 CLI', () => {
+    for (const text of [
+      intakeContent, content, executeContent, reviewContent, CLIPBOARD_IMAGE_OBSERVER_SKILL.content,
+    ]) {
+      expect(text).toContain('先加载 browser skill');
+      expect(text).not.toContain('agent-browser');
+    }
     expect(intakeContent).toContain('后续任何阶段的浏览器验证操作');
-    expect(intakeContent).toContain('以 agent-browser skill 为唯一来源');
-    expect(content).toContain('先加载 agent-browser skill');
-    expect(executeContent).toContain('进入本节任何操作前先加载 agent-browser skill');
-    expect(reviewContent).toContain('先加载 agent-browser skill');
-    expect(CLIPBOARD_IMAGE_OBSERVER_SKILL.content).toContain('先加载 agent-browser skill');
+    expect(intakeContent).toContain('以 browser skill 为唯一来源');
+    expect(executeContent).toContain('进入本节任何操作前先加载 browser skill');
     // designer 断链修复：subagent 不继承主会话 skill 内容，
     // execute 与视觉流程必须要求委派 prompt 显式携带加载指令。
     expect(executeContent).toContain('委派 prompt 必须显式包含');

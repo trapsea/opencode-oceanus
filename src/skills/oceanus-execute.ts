@@ -34,13 +34,15 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 遇到 bug、测试失败、构建失败、超时或与预期不符的行为时，立即加载 oceanus-debugging。完成根因调查前不得修改生产代码；修复必须绑定复现、根因证据、回归测试和真实表面证据。
 
 ## 无上下文执行协议
-执行者不得依赖聊天历史：先读取唯一 Spec 与 Plan，再核对当前 Task 的 Task ID、Goal/Context、Files、Interfaces、Dependencies、Preconditions、checkbox、Validation/Expected、Acceptance、风险与状态字段。缺少任一字段或 Spec 未绑定时立即阻塞并返回父 agent，不自行猜测。每一步记录命令、预期结果与实际结果；只修改声明的 Files。完成时输出实现摘要、验证证据（含实际输出/状态）、实际 diff 行数与剩余风险。
+执行者先读取唯一 Spec 与 Plan：SDD 开启时使用文件路径，关闭时使用可定位的唯一结构化会话记录引用；不得依赖未记录的聊天记忆。核对当前 Task 的 Task ID、Goal/Context、Files、Interfaces、Dependencies、可选 Preconditions、checkbox、Validation/Expected、Acceptance、风险与状态字段。必需字段缺失或 Spec 未绑定时阻塞，不自行猜测。每一步记录命令、预期结果与实际结果；只修改声明的 Files。非实现类任务执行只读研究并交付来源和核验证据，不适用的代码、diff、测试及文件字段明确标记不适用。
+
+非实现类任务不使用代码证据等级、不记录代码 diff 行数；以来源、交付内容和可复核的验证步骤记录证据。来源或验收证据缺失时保持未完成，不能仅凭标记不适用放行。
 ## 步骤
-1. **加载计划与 ledger** — SDD 开启时从 \`.oceanus/plan/\` 与 \`.oceanus/progress/<plan-name>.md\` 加载；SDD 关闭时使用会话内计划与 todo。若本轮由 Review 回退，先读取 Review 输出的完整 **BLOCKER 清单**，将每项登记为待执行任务并核对其文件、依赖、验证命令和验收标准；不得遗漏、拆散后等待用户续接或只处理第一项。按 plan 任务顺序取下一个任务；其依赖未达终态时先完成前置任务，不跳序。
+1. **加载计划与 ledger** — SDD 开启时从 \`.oceanus/plan/\` 与 \`.oceanus/progress/<plan-name>.md\` 加载；SDD 关闭时使用会话内计划与 todo。若本轮由 Review 回退，先读取 Review 输出的完整 **BLOCKER 清单**，将每项登记为待执行任务并核对其文件、依赖、验证命令和验收标准；不得遗漏、拆散后等待用户续接或只处理第一项。按计划顺序执行：依赖必须为 \`completed\` 且验证通过、产物及前置条件可用；依赖为 \`failed\` 或 \`blocked\` 时阻塞下游并记录原因与恢复动作，不得仅凭终态推进。
 2. **主 agent 直接实现** — 按 plan 任务顺序逐个由主 agent 自己实现：读代码、编辑、运行测试、修复。动手前检查上下文缺口：缺口 → 委派 @explorer 补侦察（调研简报：附检索范围与返回格式），拿到浓缩事实再动手，禁止自己全量扫库重建认知。只读调研（@explorer/@librarian/@oracle 场景/@observer）相互独立时可在同一轮并行派发，不占用写入面、不参与文件所有权计算。遇到故障时先完成 oceanus-debugging 的四阶段，不得先写猜测式补丁。
 3. **高风险与大输入处理** — 高风险公共符号、接口或配置契约修改前 → ${CBM_LOOKUP_ORDER_NOTE}：先用 search_graph 定位 exact symbol，再做 trace_path 调用链/影响面追踪（depth 按 depth 场景规则），或委派 @oracle(consult) 咨询影响面与方案。Cypher 保持 \`cbm_query\`。网页/外部文档 → @librarian，图像/PDF → @observer，预期超过 ~2000 行的命令输出 → shell 管道截断或委派 @explorer。**Code Mode 调用纪律**：${CODEMODE_CALLING_PROTOCOL}
 4. **任务开工前更新（SDD 模式）** — SDD 开启时，任务开工前把该任务 ledger 行从 \`pending\` 更新为 \`in_progress\`（含执行者与时间戳），ledger 由主 agent 串行写入。SDD 关闭时用 \`todowrite\` 同步 todo 即可，不写文件。绝不要因为更新 progress-ledger 而中断或推迟当前任务。
-5. **每个任务完成即验证并更新** — 任一任务完成后，立即运行或核验其声明的验证（typecheck/test/适用时真实表面验证；browser_verify 开启的前端任务，真实表面验证含 agent-browser 渲染截图/交互断言，见「浏览器验证」节），然后记录 \`completed\`/\`failed\`/\`blocked\`（SDD 模式写入 ledger 行，含证据、时间戳、备注；非 SDD 更新 todo）。同时记录该任务**实际实现代码 diff 行数**（git diff --stat 或等价方式，测试代码不计入），与 plan 预估行数一并写入备注，供 review 对比。
+5. **每个任务完成即验证并更新** — 任一任务完成后，立即运行或核验其声明的验证（typecheck/test/适用时真实表面验证；browser_verify 开启的前端任务，真实表面验证含选定工具的 渲染截图/交互断言，见「浏览器验证」节），然后记录 \`completed\`/\`failed\`/\`blocked\`（SDD 模式写入 ledger 行，含证据、时间戳、备注；非 SDD 更新 todo）。同时记录该任务**实际实现代码 diff 行数**（git diff --stat 或等价方式，测试代码不计入），与 plan 预估行数一并写入备注，供 review 对比。
 6. **执行委派Fixer（唯一并行执行例外）** — 仅当「文件集完全不相交 + 改动机械同构 + 任务数 ≥3」三条件同时满足时，才把该批量任务拆给多个 @fixer 并行：在同一轮发起多个独立的 \`subagent({ agent, description, prompt, background: true })\` 调用（每个任务的 description 中都要有 lane marker），依赖任务等待其终态结果，返回后由主 agent 核验其声明的验证再记终态。三条件任一不满足时不得拆分，一律主 agent 自己实现。
 7. **同步 todo 列表** — 保持内存中的 todo 与 ledger（SDD 模式）一致：将 plan 任务登记为 \`pending\`，任务开工时将当前任务标记为 \`in_progress\`，仅在获得终态结果和验证证据后将其标记为 \`completed\`/\`failed\`/\`blocked\`。
 
@@ -56,12 +58,12 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 
  ## 浏览器验证（browser_verify，前端任务门控）
 
-仅当 Intake 执行配置 \`browser_verify=on\` 且任务属 \`frontend_scope\`（ui-pixel / ui-standard / interaction）时适用；off、not_asked 或能力不可用时本节全部跳过，执行行为与无本节完全一致。**进入本节任何操作前先加载 agent-browser skill**——命令映射、能力探测、安装引导与降级口径的唯一来源；skill 内容不会自动注入上下文，本节引用不承载完整协议，未加载前不得凭记忆或臆造执行 agent-browser 命令。
+仅当 Intake 执行配置 \`browser_verify=on\` 且任务属 \`frontend_scope\`（ui-pixel / ui-standard / interaction）时适用；off、not_asked 时跳过。**进入本节任何操作前先加载 browser skill**，按实际权限和验收要求选择工具，固定会话和目标；能力不足时逐项降级。
 
-- **designer 视觉短反馈**：designer（lane:fe-ui）每完成一个视觉任务，立即按 agent-browser skill 启动/复用 dev server 并取得渲染截图，交 observer（复用会话）快速核对；token 级核对（\`get styles\`/\`get box\` 数值 JSON）由主 agent 直接消费，无需 observer。发现偏差当轮修正，不等 Review——这是 browser_verify 对 UI 还原效率的主要杠杆。designer 是独立 subagent 会话、不继承主会话已加载的 skill 内容，委派 prompt 必须显式包含"执行浏览器验证前先加载 agent-browser skill"指令及 browser_verify 配置上下文，否则其无从获知命令映射与降级口径。
-- **real-surface 取证**：涉渲染表面的任务完成时，浏览器验证产物（渲染截图、get styles/get box 数值、交互断言输出、console/errors 摘要）作为该任务 real-surface 证据，按 evidence tier 记录命令、退出码与 git state 绑定；浏览器验证是 real-surface 的补充，不替代单元测试/typecheck。
+- **designer 视觉短反馈**：designer（lane:fe-ui）每完成一个视觉任务，立即按 browser skill 复用已选目标并取得渲染截图；无法共享原页面时由主会话取证，交 observer（复用会话）快速核对；token 级核对（计算样式与包围盒数值）由主 agent 直接消费，无需 observer。发现偏差当轮修正，不等 Review——这是 browser_verify 对 UI 还原效率的主要杠杆。designer 是独立 subagent 会话、不继承主会话已加载的 skill 内容，委派 prompt 必须显式包含"执行浏览器验证前先加载 browser skill"指令及 browser_verify 配置上下文，否则其无从获知命令映射与降级口径。
+- **real-surface 取证**：涉渲染表面的任务完成时，浏览器验证产物（渲染截图、计算样式与包围盒 数值、交互断言输出、console/errors 摘要）作为该任务 real-surface 证据，按 evidence tier 记录CLI 命令与退出码或 MCP/宿主工具调用与返回状态，附断言、时间与 git state；浏览器验证是 real-surface 的补充，不替代单元测试/typecheck。
 - **修复循环预算**：视觉修正 ≤3 轮（对齐 clipboard-image-observer 的 L5 闭环）；第 3 轮仍 FAIL 按既有 3 轮中断上报模板处理，不无限重试。
-- **fail-open**：agent-browser 不可用、命令失败或 dev server 起不来时，降级为人工截图/手工 QA 口径，记录 \`browser_verify: degraded (<原因>)\`；不阻塞任务、不伪称已做浏览器验证。
+- **fail-open**：所需能力缺失、调用失败或 dev server 起不来时，降级为人工截图/手工 QA 口径，记录 \`browser_verify: degraded (<原因>)\`；不阻塞任务、不伪称已做浏览器验证。
 
 ## TDD 与测试纪律
 
@@ -71,7 +73,7 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 
 ### TDD 关闭
 
-不伪称存在 RED 证据。修改已有行为前先写 characterization test 固定现状；然后实现变更，运行回归测试和适用的真实表面验证。纯格式、注释、重命名等白名单变更可跳过测试先行，但必须记录理由与验证。
+不伪称存在 RED 证据。strict 档修改已有行为前先写 characterization test 固定现状；light 档允许测试后置；exempt 按白名单记录理由与验证。完成时按证据等级运行回归测试及适用的真实表面验证。
 
 ### 测试失败处理
 
@@ -104,39 +106,40 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 
 **TDD × Evidence Tier 组合矩阵**：
 - **strict + TDD on**：同一变更状态上的 RED + GREEN + real-surface（现状不变）。
-- **strict + TDD off**（用户在执行配置批问中关闭 TDD）：行为变更必须先写 characterization test 固定现有行为作为基线证据，再实现；完成以绑定最终 diff 状态的 GREEN + real-surface 两份证明判定，**不得伪称存在 RED 证据**。
-- **light / exempt**：按各档既有规则执行。
+- **strict + TDD off**（用户在执行配置批问中关闭 TDD）：修改既有行为先写 characterization test 固定现状；新增能力记录不存在既有行为的依据，不虚构基线。完成以绑定最终 diff 状态的 GREEN + real-surface 两份证明判定，**不得伪称存在 RED 证据**。无可测试入口时记录原因和适用的机械核验，证据无法覆盖验收则保持未完成。
+- **light + TDD on**：可测试行为记录 RED + GREEN，无需额外真实表面证据。
+- **light + TDD off**：允许 test-after，记录测试结果；不得伪称 RED 或真实表面证据。
+- **exempt**：按白名单记录理由和可审计验证。
 
-1. **RED → GREEN → SURFACE** — 对每项实现变更（TDD off 时按矩阵改为：基线 → 实现 → GREEN → SURFACE）：
+1. **strict 档的验证顺序** — 按上面的矩阵执行（TDD off 时为：既有行为基线或新增能力无基线依据 → 实现 → GREEN → SURFACE）；light 与 exempt 按各自证据等级执行：
    - RED：先编写并运行失败测试，记录失败输出。
    - GREEN：持续实现直到测试通过，并记录通过输出。
      - SURFACE：使用真实表面（CLI 输出、实时 endpoint、手工 QA、构建制品）进行验证，而不只是通过测试。
-2. **变更前固定现有行为** — 修改现有行为前，先编写捕获当前行为的 characterization test，然后再修改。
-3. **禁止先写生产代码**（仅 TDD on 时适用）— 如果已经先写了生产代码而不是测试：停止、回退、编写测试并重做。TDD off 时本条不触发回退义务，但行为变更的 characterization 基线义务仍然适用。
-4. **每个场景完成需要两份证明** — 一份代码证明（TDD on：同一测试的 RED 输出 + GREEN 输出；TDD off：characterization 基线 + 最终状态 GREEN）加上一份真实表面制品。仅测试通过不能使任务完成。
+2. **变更前固定现有行为** — strict 档修改现有行为前，先编写捕获当前行为的 characterization test；light 与 exempt 按各自证据等级执行。
+3. **禁止先写生产代码**（仅 TDD on 时适用）— 如果已经先写了生产代码而不是测试：停止、回退、编写测试并重做。TDD off 时本条不触发回退义务，strict 档既有行为变更仍须 characterization 基线。
+4. **strict 场景完成需要两份证明** — 一份代码证明（TDD on：同一测试的 RED 输出 + GREEN 输出；TDD off：characterization 基线 + 最终状态 GREEN；新增能力以无既有行为的依据替代基线）加上一份真实表面制品；light 与 exempt 按各自证据等级执行。
 5. **豁免白名单**（可以跳过 RED→GREEN，但要在 Findings/ledger 中记录理由）— 纯格式、纯注释、无行为变化的依赖升级、纯重命名。
 
 ## 执行证据等级
 
-每个任务在进入终态前必须声明且执行一个 evidence tier；不能以证据档位替代计划自查和验收证据。
+每个实现类任务在进入终态前必须声明且执行一个 evidence tier；非实现类任务使用上述来源与交付证据路径，代码档位标记不适用。不能以证据档位替代计划自查和验收证据。
 
-1. **strict**（默认用于公共符号、接口、路由、配置契约或其它高风险变更）：必须同时记录同一变更状态上的 \`RED\`、\`GREEN\` 与 \`real-surface\` 证据；TDD off 时按 Failing-First 组合矩阵以 characterization 基线替代 RED，禁止伪称 RED。real-surface 必须来自 CLI 输出、live endpoint、手工 QA 或构建制品，而不是测试通过的复述。
-2. **light**（低风险且不触及公共符号）：允许 \`test-after\`，但仍必须运行并记录测试结果；不得伪称存在 RED 或 real-surface 证据。
+1. **strict**（默认用于公共符号、接口、路由、配置契约或其它高风险变更）：必须同时记录同一变更状态上的 \`RED\`、\`GREEN\` 与 \`real-surface\` 证据；TDD off 时按组合矩阵以既有行为的 characterization 基线或新增能力无基线依据替代 RED，禁止伪称 RED。real-surface 必须来自 CLI 输出、live endpoint、手工 QA 或构建制品，而不是测试通过的复述。
+2. **light**（低风险且不触及公共符号）：TDD on 时记录 RED 和 GREEN；TDD off 时允许 \`test-after\`，但仍必须运行并记录测试结果；不得伪称不存在的 RED 或 real-surface 证据。
 3. **exempt**：只限白名单中的纯格式、纯注释、无行为变化的依赖升级或纯重命名；必须在 Findings/ledger 写明具体白名单项与跳过理由，仍需记录可审计的验证结果。
 
-证据必须绑定时间点与当前代码状态（优先 git state、提交或等价快照）。缺失任一 tier 要求，或证据对应的代码状态已改变而变 stale，任务保持未完成并退回补证；不得复用旧输出。发现公共符号或高风险影响时，必须升级为 strict，并在继续执行前补齐 strict 证据。
+证据必须绑定时间点与当前代码状态：记录 HEAD 和覆盖范围内已跟踪及未跟踪文件的内容哈希或可复现快照标识，验证时重算比较；仅 HEAD 和路径不足以标识脏工作区。缺失任一 tier 要求，或证据对应的代码状态已改变而变 stale，任务保持未完成并退回补证；不得复用旧输出。发现公共符号或高风险影响时，必须升级为 strict，并在继续执行前补齐 strict 证据。
 
 ## 检查清单
-- [ ] 已按 plan 任务顺序执行：依赖未终态时先完成前置任务，不跳序
+- [ ] 已按计划顺序执行：依赖 completed、验证通过且产物和前置条件可用；失败或阻塞已传播
 - [ ] 每个任务由主 agent 直接实现（读代码、编辑、测试）；上下文缺口已委派 @explorer 补侦察，而非自行全量扫库
 - [ ] 高风险修改前已完成 CBM 符号定位与调用链/影响面追踪（按 CBM 检索顺序，唯一健康 project 已确认）或 @oracle(consult)；大输入已隔离（@librarian/@observer/输出截断）
 - [ ] Fixer拆分仅在「文件集完全不相交 + 改动机械同构 + 任务数 ≥3」三条件同时满足时发生，且每个 @fixer 任务使用不同 lane marker、依赖任务已等待终态结果
 - [ ] 已核验并整合全部结果、解决冲突
 - [ ] SDD 模式：ledger 在任务开工前与每任务终态后更新；非 SDD：todo 与任务状态一致
 - [ ] Todo 列表与任务状态一致
-- [ ] 已应用失败优先：每项变更都记录 RED→GREEN，且变更前已固定现有行为
-- [ ] 每个场景都有两份证明：代码证明（TDD on：RED+GREEN；TDD off：characterization 基线 + 最终状态 GREEN）和真实表面制品
-- [ ] 已声明执行证据等级：strict=RED+GREEN+real-surface，light=test-after+测试，exempt=白名单+理由
+- [ ] 已按 TDD × 证据等级组合矩阵记录对应证据，不虚构 RED 或真实表面证据
+- [ ] 已声明证据等级：strict 按 TDD 配置记录基线或 RED、GREEN 和真实表面；light 与 exempt 按各自规则
 - [ ] 证据完整且绑定当前状态；缺失或过时不得通过，公共符号/高风险变更已升级 strict
 - [ ] 修复/重试循环 ≤3 轮，第 3 轮失败停止自动重试并按 3 轮中断上报模板用 \`question\` 上报用户
 - [ ] 所有工作均在当前目录执行；Fixer workers 仅使用已声明且不重叠的 \`Files\`，不执行 git、分支或隔离工作区操作
@@ -151,8 +154,7 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 - 仅当写入范围不冲突时，才允许并行后台任务；并行 workers 不得写入共享 progress ledger，主 agent 串行更新 ledger，避免任务记录相互覆盖。
 - **CBM 边界**：高风险公共符号修改前先按 codebase-memory-mcp 优先规则做 search → trace/impact（direct MCP 优先、cbm_* wrapper 兜底）。Cypher 仍用 cbm_query。普通机械修改不强制查询；修改后影响面由 Review 阶段复查。
 - Fixer workers 不得运行 \`git add\`/\`commit\`/\`reset\`、分支或隔离工作区操作，也不得编辑其声明的 \`Files\` 之外的文件。
-- 遵循上面的失败优先纪律；除非变更符合豁免白名单且已记录理由，否则不得跳过 RED→GREEN。
-- 仅凭测试通过绝不声称任务完成；必须提供真实表面制品。
+- 遵循上面的 TDD × 证据等级组合矩阵；仅 strict 档要求真实表面证据，不得将关闭 TDD 的任务要求为 RED。
 - Plan-Change 后：需求或验收标准变化回 discuss/Plan；结构性变更回 Plan 自查。按需 Oracle 建议始终不阻断执行。
 `,
 };

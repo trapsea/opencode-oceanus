@@ -92,6 +92,7 @@ export const MARKDOWN_RESULT_CONTRACT = `
 ## 剩余风险
 
 - 场景专属字段、逐项结论、变更清单或验收比对统一写入“详情”，使用二级以下 Markdown 标题、项目列表或 Markdown 表格表达。
+- 面向用户的标题、字段标签和说明使用中文；仅状态枚举、代码标识符、路径、命令与必须保持原样的机器协议键保留原文。机器协议键用于内部交接时保留，人类可读标签使用中文。
 - 分级场景在“状态”中写 PASS/WARN/FAIL；只读调研写 confirmed/unconfirmed/blocked；执行场景写 completed/failed/blocked。
 `;
 

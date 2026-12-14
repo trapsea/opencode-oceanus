@@ -90,6 +90,21 @@ describe('setup 入口阶段化韧性（RED）', () => {
     }
   });
 
+  test('浏览器开关按实例注入，禁用后不污染默认技能', async () => {
+    for (const enabled of [false, true]) {
+      const ctx = host();
+      await runSetup(ctx, {
+        loadConfig: () => enabled ? config() : { ...config(), agentBrowser: { enabled } },
+        cbm: cbm(),
+      });
+      for (const name of ['browser', 'agent-browser', 'oceanus-intake']) {
+        const matches = ctx.registeredSkills.filter((item: { name: string }) => item.name === name);
+        expect(matches).toHaveLength(1);
+        expect(matches[0].content.includes('当前配置：agentBrowser.enabled=false')).toBe(!enabled);
+      }
+    }
+  });
+
   test('配置加载硬失败：不启动任何可选阶段', async () => {
     const ctx = host();
     await expect(runSetup(ctx, {

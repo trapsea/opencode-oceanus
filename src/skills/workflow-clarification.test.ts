@@ -32,29 +32,39 @@ describe('Sisyphus 工作流澄清契约', () => {
     expect(prompt).toContain('next_action');
   });
 
-  test('phase_handoff 使用统一 Markdown 结果外壳', () => {
+  test('阶段交接保留语义且正常切换不强制打印报告', () => {
     const prompt = createSisyphusAgent().system!;
-    for (const section of [
-      '# 结果',
-      '## 状态',
-      '## 摘要',
-      '## 详情',
-      '## 证据',
-      '## 验证',
-      '## 未确认项',
-      '## 负向发现',
-      '## 剩余风险',
-      '### 阶段交接',
-      '#### current_phase',
-      '#### input_sources',
-      '#### completed',
-      '#### next_action',
-      '#### updated',
-      '其中 `status`、`current_phase`、`input_sources`、`completed`、`open_questions`、`next_action`、`risks`、`evidence`、`updated` 为强制语义字段',
+    for (const field of [
+      'status', 'current_phase', 'input_sources', 'completed', 'open_questions',
+      'next_action', 'risks', 'evidence', 'updated',
     ]) {
-      expect(prompt).toContain(section);
+      expect(prompt).toContain(`\`${field}\``);
     }
-    expect(prompt).toContain('不得使用 XML/HTML 标签、JSON/YAML、数组字面量或管道分隔的伪表格');
+    expect(prompt).toContain('正常阶段切换默认不向用户输出固定 Markdown 交接报告');
+    expect(prompt).toContain('SDD 关闭时不为交接额外创建文件');
+    expect(prompt).toContain('会话内记录不保证隐藏或跨会话持久化');
+    expect(prompt).toContain('无法恢复时如实说明，不得伪造状态');
+    expect(prompt).not.toContain('每次阶段切换必须以统一 Markdown 结果外壳输出');
+  });
+
+  test('已批准方案自动推进，真实决策与不可逆操作仍受保护', () => {
+    const prompt = createSisyphusAgent().system!;
+    const discuss = skill('oceanus-discuss').content;
+    const plan = skill('oceanus-plan').content;
+    const intake = skill('oceanus-intake').content;
+    expect(prompt).toContain('不再询问是否进入下一阶段或开始执行');
+    expect(discuss).toContain('已由用户明确批准的完整方案');
+    expect(discuss).toContain('不得重复询问同一方向或总批准');
+    expect(discuss).toContain('方案尚未获得明确批准时');
+    expect(discuss).toContain('不得进入 Plan 或实现');
+    expect(discuss).toContain('已有充分证据或不影响授权边界的项直接记录，不重复追问');
+    expect(discuss).toContain('仅对无法自行解决且会改变范围、验收、方向或授权边界的新假设');
+    expect(discuss).toContain('不得把笼统方案批准视为对未知不可逆操作的授权');
+    expect(plan).toContain('计划自查完成即可自动进入 execute');
+    expect(plan).toContain('未获授权的不可逆操作');
+    expect(plan).toContain('已有明确有效授权则记录复用，否则操作前请求确认');
+    expect(plan).toContain('humanReview: conditional');
+    expect(intake).toContain('无需为交接向用户重复打印完整报告');
   });
 
   test('Sisyphus 阶段完成后自主续航，暂停必须以带推荐和自定义入口的问题建立边界', () => {

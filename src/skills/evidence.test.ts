@@ -30,7 +30,7 @@ describe('Execute evidence tier 契约', () => {
     // 禁止先写生产代码的回退义务限定为 TDD on
     expect(content).toMatch(/禁止先写生产代码.*仅 TDD on 时适用/);
     // 两份证明的 code proof 定义按 TDD 开关分流
-    expect(content).toMatch(/代码证明（TDD on：同一测试的 RED 输出 \+ GREEN 输出；TDD off：characterization 基线 \+ 最终状态 GREEN）/);
+    expect(content).toMatch(/代码证明（TDD on：同一测试的 RED 输出 \+ GREEN 输出；TDD off：characterization 基线 \+ 最终状态 GREEN；新增能力以无既有行为的依据替代基线）/);
   });
 
   test('Plan-Change 仅在需求或验收变化时回到规划', () => {

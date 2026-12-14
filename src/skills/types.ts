@@ -11,7 +11,7 @@ export interface SkillDefinition {
   content: string;
 }
 
-/** 所有阶段交接共享的最小结构；阶段 Skill 可在此基础上追加专属字段。 */
+/** 阶段交接的语义结构，不表示持久化存储或必须向用户输出。 */
 export interface PhaseHandoff {
   current_phase: string;
   input_sources: string[];

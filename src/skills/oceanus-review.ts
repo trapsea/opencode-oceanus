@@ -30,6 +30,10 @@ Review 是 Execute 完成后的正式审查阶段；Intake、discuss、Plan 和 
 
 在最终状态上使用证据而非直觉发现缺陷和设计偏移。
 
+非实现类任务审查研究过程、交付内容与来源证据；不存在代码变更时不强制 diff、构建或代码测试，对不适用项标记理由，不得虚构证据。证据新鲜度须核对 HEAD 和覆盖范围内已跟踪及未跟踪文件的内容哈希或可复现快照标识；仅 HEAD 和文件列表不能证明脏工作区未变化。
+
+非实现类任务的正式审查路由针对交付内容与来源，完成矩阵逐项核对来源、交付内容和核验步骤；代码 diff、格式检查、代码证据等级及构建测试标记不适用并附理由。缺少必要来源或验收证据不得判定完成；Finish 消费该适用范围内的矩阵与新鲜证据。
+
 ## 完成声明铁律
 
 **没有新鲜、完整的验证证据，不得声称完成。** 对每个完成声明执行：
@@ -111,7 +115,7 @@ Review 的正式审查由 Oracle 只读执行，不修改代码、不运行 task
 | criterion | evidence（命令/输出或当前 diff 状态） | status | gap / next action |
 |---|---|---|---|
 \`\`\`
-逐条覆盖 \`requirements acceptance criteria\`、\`edge_coverage\`（每个 \`specified/backstop\` 边界有证据，\`dismissed/deferred\` 有理由）、Plan 每个 Task \`acceptance criteria\`、可观察行为（\`truths\` 逐条核验：每个可观察行为有当前证据）、禁止行为（\`prohibitions\` 逐条核验：没有违规证据）、锁定决策（\`D-ID\` 覆盖核验：每个锁定决策有证据证明其完整交付，排除项未混入）、代码格式审查、以及测试、构建、\`real-surface\` 证据；每条 \`evidence\` 至少记录 \`command\`、\`exit_code\`、\`executed_at\`、\`state_head\`、\`diff_scope\`、\`covers\` 和 \`freshness\`；缺口必须具体指出缺哪个准则和证据，BLOCKER 回退 Execute，UNCERTAIN 阻塞并请求用户决策，WARNING 记录后可继续，不得只写 \`review failed\`。browser_verify 开启的前端任务：复审此类 truths 前先加载 agent-browser skill（断言命令与证据格式的唯一来源），交互/渲染类 truths 用 agent-browser 断言输出（命令、退出码、executed_at、截图路径）作 evidence；浏览器验证降级任务（\`browser_verify: degraded\`）的渲染类验收证据缺口按 UNCERTAIN 处理并请求用户决策，不得默认通过。
+逐条覆盖 \`requirements acceptance criteria\`、\`edge_coverage\`（每个 \`specified/backstop\` 边界有证据，\`dismissed/deferred\` 有理由）、Plan 每个 Task \`acceptance criteria\`、可观察行为（\`truths\` 逐条核验：每个可观察行为有当前证据）、禁止行为（\`prohibitions\` 逐条核验：没有违规证据）、锁定决策（\`D-ID\` 覆盖核验：每个锁定决策有证据证明其完整交付，排除项未混入）、代码格式审查、以及测试、构建、\`real-surface\` 证据；每条 \`evidence\` 至少记录 \`command\`、\`exit_code\`、\`executed_at\`、\`state_head\`、\`diff_scope\`、\`covers\` 和 \`freshness\`；缺口必须具体指出缺哪个准则和证据，BLOCKER 回退 Execute，UNCERTAIN 阻塞并请求用户决策，WARNING 记录后可继续，不得只写 \`review failed\`。browser_verify 开启的前端任务：复审此类 truths 前先加载 browser skill。CLI 记录命令与真实退出码；MCP/宿主以工具名和脱敏操作填 command，exit_code 标不适用，另记返回状态、预期与实测断言、时间、适用的可读截图路径，不伪造退出码。浏览器验证降级任务（\`browser_verify: degraded\`）的渲染类验收证据缺口按 UNCERTAIN 处理并请求用户决策，不得默认通过。
 ## 完成审计（覆盖矩阵）
 
 本节定义审计流程与缺口处置；矩阵格式以上一节「完成矩阵（固定格式）」为唯一标准，不重复构建第二份矩阵。在接受任何任务或场景确实完成之前，执行完成审计：将每项成功标准作为一行，将收集到的证据作为这些行的覆盖情况。完成度审计可用 oracle completion-audit 场景（条件触发）执行独立门禁判定；本矩阵由 Review 主流程先行构建与核查。

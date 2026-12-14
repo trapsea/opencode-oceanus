@@ -1,21 +1,20 @@
-# agent-browser 浏览器验证（browser_verify）
+# 浏览器操作与验证（browser_verify）
 
-[opencode-oceanus](../README.md) 的浏览器能力接入：把 [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser)（Rust CLI + Chrome for Testing）整合为**双模式统一协议**——**通用浏览器操作**（任何 agent 在调试复现、动态内容检查、交互实验等非验收场景按需使用，无需执行配置）与**浏览器验证**（Sisyphus 工作流实现类前端任务的渲染截图、视觉 diff、设计 token 精确核对与交互断言自动化取证，补上「实现后取得渲染截图」这一环节，让 clipboard-image-observer 的 L5 视觉验收闭环可以无人值守运转）。
+[opencode-oceanus](../README.md) 的 `browser` Skill 统一处理普通操作与前端验收。它指导代理使用当前会话已有的工具，不注册 MCP、不连接私有服务，也不要求升级宿主。`agent-browser` Skill 只负责 CLI 命令。
 
-## 设计定位：三层架构
+## 如何选工具
 
-| 层 | 载体 | 职责 |
-|---|---|---|
-| 能力层 | 插件配置 `agentBrowser.*` + `src/browser/` 模块 + setup `browser` 阶段 | 决定能力是否存在：探测（PATH → 配置 binaryPath → npm global）、可选自动安装、fail-open 日志 |
-| 任务层 | Intake 执行配置批问第四项 `browser_verify` | 决定**本任务**是否启用：仅前端 UI/交互实现任务（`frontend_scope ≠ none`）批问中出现，默认推荐关闭 |
-| 协议层 | `agent-browser` skill | 决定怎么用：**双模式**——通用浏览器操作（导航/快照/交互/诊断/实验，任何 agent 无门控按需）＋验证协议（browser_verify 门控：场景→命令映射、截图落盘、observer 协作、token 容差、循环预算与降级）；会话生命周期两模式共用 |
+| 目标 | 选择与前提 |
+|---|---|
+| 隔离验证本地应用 | 优先使用 [agent-browser](https://github.com/vercel-labs/agent-browser) 的任务专属会话；仅有 CLI 时也可独立使用。 |
+| 使用本人已登录的浏览器 | 授权后使用 Browse MCP，加载 `browse:browse`，检查 `status.connected`。仅有 Browse 且满足断言时无需 CLI。 |
+| 操作 OpenChamber 内嵌页面 | 需会话实际暴露 [browser.* 控制操作](https://github.com/openchamber/openchamber/blob/main/packages/sdk/API.md)，仅有预览面板不够。 |
+| 操作 OpenCode Desktop 页面 | 需桌面附着并暴露 [tools.browser](https://cdn.jsdelivr.net/npm/@opencode/plugin-browser@2.4.2/README.md)，用明确的 `tabID` 操作。旧版不保证提供。 |
+| 其他工具 | 检查公开签名、权限、连接和所需能力；能导航不表示能取证。 |
 
-三层关系：
+指定工具或页面优先。指定已有 CLI 会话时只读确认并复用目标，不重新打开网址；无法安全附着时停止并请求确认，不能另开页面冒充。操作链固定工具与标签页，断连不重放提交，仅清理自建资源。真实登录、二次验证和付款确认交用户处理。
 
-- 能力关（`agentBrowser.enabled=false`）→ 批问不出现第四项，记录 `not_available: disabled-by-config`（通用操作模式亦不可用——CLI 缺失时按 fail-open 改用替代手段）。
-- 能力开 + 非前端任务 → 记录 `not_asked: non-frontend`，验证语义与现状完全一致；**通用浏览器操作不受批问门控影响**，任何 agent 可按需使用。
-- 能力开 + 前端任务 → 正常批问；答「关」（默认）流程与现状完全一致；答「开」按下表注入。
-- 运行中 agent-browser 故障 → fail-open 降级为人工截图/手工 QA 口径，记录 `browser_verify: degraded (<原因>)`，不阻塞任务。
+普通调试无需执行配置，不能替代交付验收。前端实现任务才询问 `browser_verify`，默认关闭。`agentBrowser.enabled=false` 时跳过 CLI、自动选工具与验收批问，记录 `not_available: disabled-by-config`；用户明确要求其他工具做普通操作时仍可按权限使用。`binaryPath`、`version`、`autoInstall` 只作用于 CLI。
 
 ## 前端范围判定（frontend_scope）
 
@@ -30,12 +29,14 @@ Intake 在批问前识别（≤10 秒），结果写入 `intake_report.frontend_
 | 阶段 | 注入动作 |
 |---|---|
 | **Intake** | 能力探测登记（仅探测不安装）+ 前端范围判定 + 第四项批问 |
-| **Plan** | 前端任务的表面验证步骤写明 agent-browser 命令（dev server 后台启动 → `wait --url` → `screenshot`/断言 + Expected）；交互/渲染类 truths 写成可取证形式（`get styles` 断言值、`find role … click` 后状态） |
-| **Execute** | designer 视觉短反馈（完成即截图自查/交 observer 复用会话核对，当轮修正，不等 Review）；real-surface 取证（渲染截图、`get styles`/`get box` 数值、交互断言输出、console/errors）；L5 渲染截图自动来源 |
-| **Review** | 完成矩阵交互/渲染类 truths 用 agent-browser 断言输出作 evidence（天然满足 command/exit_code/executed_at/state_head 字段要求）；降级任务证据缺口按 UNCERTAIN 处理 |
-| **Finish** | 不注入（只读汇总） |
+| **Plan** | 写明目标、所需能力、操作、预期状态和证据路径。 |
+| **Execute** | 交互后重新取快照；子代理不能共享目标时由主会话取证。 |
+| **Review** | CLI 记录命令和退出码；MCP/宿主记录调用、返回状态，退出码不适用。均附实测断言、时间与代码状态。 |
+| **Finish** | 只读汇总。 |
 
-## 安装
+截图只保存到获准且 observer 可读的位置。路径不可读、仅返回内联图片或不能执行所需像素比较时，逐项记录 `browser_verify: degraded`，不冒充通过；必需证据缺口按 `UNCERTAIN` 处理。实际断言不符则判失败。
+
+## 安装（仅 CLI）
 
 **推荐手动安装**（一次到位）：
 
@@ -49,7 +50,7 @@ agent-browser doctor             # 自检
 
 也可用 Homebrew（`brew install agent-browser`）或 Cargo。详见 [官方 README](https://github.com/vercel-labs/agent-browser)。
 
-**自动安装**（显式 opt-in）：配置 `agentBrowser.autoInstall=true` 后，setup 探测缺失时自动执行上述安装（detached，不阻塞启动）。默认 `false`——npm 安装与 Chrome 下载体积大，需显式授权。运行时批问路径中用户选择「开」但未安装时，agent 会经 `question` 确认后引导安装，**不存在静默安装**。
+**自动安装**（显式 opt-in）：配置 `agentBrowser.autoInstall=true` 后，setup 探测缺失时自动执行上述安装（detached，不阻塞启动）。默认 `false`——npm 安装与 Chrome 下载体积大，需显式授权。运行时确需 CLI 且缺失时，agent 会经 `question` 确认后引导安装，**不存在静默安装**。
 
 ## 配置
 
@@ -66,7 +67,7 @@ agent-browser doctor             # 自检
 }
 ```
 
-未知字段会被 `.strict()` schema 拒绝。默认值见 `src/config/utils.ts` 的 `DEFAULT_AGENT_BROWSER_CONFIG`。截图落盘目录由 agent-browser skill 固定为 `<workspace>/.oceanus/media/browser/<task-id>/`，不作为可配置项暴露。
+未知字段会被 `.strict()` schema 拒绝。默认值见 `src/config/utils.ts` 的 `DEFAULT_AGENT_BROWSER_CONFIG`。截图落盘目录由 browser skill 优先选用 `<workspace>/.oceanus/media/browser/<task-id>/`，不作为可配置项暴露。
 
 ## `src/browser/` 模块
 
@@ -82,9 +83,9 @@ agent-browser doctor             # 自检
 
 ## 已知边界
 
-- 渲染验证需要可达的目标 URL：dev server 生命周期由 agent-browser skill 约定（首个前端任务后台启动、`wait --url` 就绪探测、Finish 前统一关闭）。
-- headless Linux/CI 环境依赖 `agent-browser install --with-deps` 的系统库安装成功率，失败按 fail-open 降级，不阻塞任务。
+- 渲染验证需要可达的目标 URL：需要本地服务时等待关键元素就绪，仅关闭自己启动的服务。
+- CLI 在 headless Linux/CI 环境依赖 `agent-browser install --with-deps` 的系统库安装成功率，失败按 fail-open 降级，不阻塞任务。
 - **启动开销**：能力默认 `enabled=true`，插件 setup 时后台探测（PATH 未命中时最多 3 个子进程，npm 命令冷启动可达数百毫秒）；detached 执行不阻塞启动，介意可用 `agentBrowser.enabled=false` 关闭能力层。
 - **Windows**：npm global 的 `.cmd` shim 在无 shell 的 spawn 下能否执行未经真机验证；失败仅表现为探测落空并 fail-open 降级（不崩溃）。Windows 用户建议配置 `agentBrowser.binaryPath` 指向实际可执行文件以确保探测命中。
 - 浏览器验证是 real-surface 证据的**补充**，不替代单元测试/typecheck；循环预算沿用既有 ≤3 轮约定。
-- 截图落盘 `<workspace>/.oceanus/media/browser/<task-id>/`，对齐 image-materializer 的 `.oceanus/media/` 约定。
+- 截图优先落盘 `<workspace>/.oceanus/media/browser/<task-id>/`，对齐 image-materializer 的 `.oceanus/media/` 约定。
