@@ -130,12 +130,12 @@ describe('writePreset / deletePreset', () => {
 describe('内存 preset 编辑辅助（不可变）', () => {
   test('setAgentOverride / removeAgentFromPreset 返回新对象', () => {
     const preset: Preset = { explorer: { model: 'a/b' } };
-    const added = setAgentOverride(preset, 'fixer', { temperature: 0.2 });
-    expect(added).toEqual({ explorer: { model: 'a/b' }, fixer: { temperature: 0.2 } });
+    const added = setAgentOverride(preset, 'fixer', { request: { body: { temperature: 0.2 } } });
+    expect(added).toEqual({ explorer: { model: 'a/b' }, fixer: { request: { body: { temperature: 0.2 } } } });
     expect(preset).toEqual({ explorer: { model: 'a/b' } });
 
     const removed = removeAgentFromPreset(added, 'explorer');
-    expect(removed).toEqual({ fixer: { temperature: 0.2 } });
+    expect(removed).toEqual({ fixer: { request: { body: { temperature: 0.2 } } } });
     expect(removeAgentFromPreset(removed, 'missing')).toBe(removed);
   });
 
@@ -149,7 +149,7 @@ describe('内存 preset 编辑辅助（不可变）', () => {
   });
 
   test('describeOverride / buildPresetSummary 输出可读摘要', () => {
-    expect(describeOverride({ model: 'p/m', variant: 'high', temperature: 0.3 })).toBe(
+    expect(describeOverride({ model: 'p/m', variant: 'high', request: { body: { temperature: 0.3 } } })).toBe(
       'p/m, variant=high, temp=0.3',
     );
     expect(describeOverride({})).toBe('(unset)');

@@ -26,8 +26,8 @@ export interface AgentDefinition {
   system?: string;
   color?: string;
   model?: ModelRef;
-  /** 映射到 Agent.Info.request.settings.temperature */
-  temperature?: number;
+  steps?: number;
+  requestBody?: Record<string, unknown>;
   /** 合并到 Agent.Info.request.settings。 */
   options?: Record<string, unknown>;
   /** 兼容旧配置的权限规则，注册时转换为 v2 permissions。 */
@@ -73,9 +73,6 @@ export type PromptVariant = 'oceanus' | 'sisyphus';
 export const MARKDOWN_RESULT_CONTRACT = `
 ## 返回格式（强制）
 
-- 只返回 Markdown；不得使用 XML/HTML 标签、JSON/YAML 对象、数组字面量或管道分隔的伪表格作为结果外壳。
-- 必须按以下一级标题顺序交付；不适用的章节写“无”。
-
 # 结果
 
 ## 状态
@@ -108,7 +105,15 @@ const DISPATCH_PROTOCOL = `
 
 ### 默认原则与强制直做
 
-主 Agent 默认直接处理。主 Agent 始终负责用户澄清、取舍、批准、权限、结果整合、最终 diff、测试、构建和交付判定。以下工作不得委派：用户澄清/取舍/批准/权限；单文件低风险小修改；已知路径的单一具体查询；紧密耦合集成；第一次简单故障修复；最终验证与交付判定。
+主 Agent 默认直接处理。
+主 Agent 始终负责用户澄清、取舍、批准、权限、结果整合、最终 diff、测试、构建和交付判定。
+以下工作不得委派：
+  - 用户澄清/取舍/批准/权限；
+  - 单文件低风险小修改；
+  - 已知路径的单一具体查询；
+  - 紧密耦合集成；
+  - 第一次简单故障修复；
+  - 最终验证与交付判定；
 
 ### 强制调度决策门
 
@@ -116,7 +121,7 @@ const DISPATCH_PROTOCOL = `
 
 1. 若命中强制直做场景，直接由主 Agent 处理。
 2. 若未命中强制直做且命中任一委派触发器，默认必须委派；不得仅因主 Agent 也能完成而跳过。
-3. 只有当明确记录了协调成本、上下文传递成本或失败回退成本高于收益时，才可以不委派；“任务复杂”“可能更快”“存在可用 agent”不是拒绝理由。
+3. 只有当明确记录了协调成本、上下文传递成本或失败回退成本高于收益时，才可以不委派。
 4. 若没有命中任何委派触发器，主 Agent 直接处理。
 
 若决定不委派，必须在内部明确写出未命中的触发器或高于收益的具体成本；不能只凭“我可以自己做”放弃委派。
@@ -131,7 +136,7 @@ const DISPATCH_PROTOCOL = `
 - 涉及视觉布局、样式、动效、交互观感或视觉验收。
 - 涉及高风险架构、复杂调试、持续失败或独立完成度审查。
 - 存在两个或以上互不依赖的只读问题，可以在同一回合并行完成。
-- 存在三个或以上完全不相交且机械同构的写入任务，并满足 fixer 逃生舱条件。
+- 存在三个或以上完全不相交且机械同构的写入任务，并满足 fixer 三条件。
 
 ### 委派前收益/成本检查
 
@@ -160,7 +165,7 @@ const DISPATCH_PROTOCOL = `
 
 每次委派必须写明目标、背景、用户意图、范围/非目标、预期收益、agent、Files、符号/路径、所有权、依赖/Wave、禁止事项、验收标准、验证命令、风险、回退路径和预期输出。统一使用 subagent({ agent, description, prompt, background })。只读调研返回 claim、evidence、status、source_version、impact、open_questions、negative_findings；执行任务返回范围内变更、验证证据和剩余风险。
 
-### 委派 prompt 格式硬门
+### 委派 prompt 格式
 
 prompt 必须是可读的多行 Markdown 文本；每个字段必须独占一行或一个小节，字段之间必须有空行。禁止把“目标：… 背景：… 范围：… 非目标：…”等多个字段压在同一行，禁止用分号把多个字段拼接成一段。至少按以下顺序输出：
 
@@ -293,7 +298,7 @@ export function createOceanusAgent(
     mode: 'primary',
     system,
     color: '#0FFFFF',
-    temperature: 0.1,
+    requestBody: { temperature: 0.5 },
   };
 
   if (model) {

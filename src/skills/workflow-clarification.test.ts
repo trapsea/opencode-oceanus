@@ -96,6 +96,22 @@ describe('Sisyphus 工作流澄清契约', () => {
     expect(review).toContain('记为 accepted');
   });
 
+  test('Oracle 与 Review 对关键缺口分级及背景研究边界一致', () => {
+    const review = skill('oceanus-review').content;
+    const formal = REVIEW_SCENES['review']!.checks;
+    const light = REVIEW_SCENES['diff-review']!.checks;
+    const analysis = REVIEW_SCENES['solution-analysis']!;
+    expect(review).toContain('已证实准则未达成');
+    expect(review).toContain('无法用证据确认又无法证伪的准则 → UNCERTAIN');
+    expect(review).toContain('不影响验收的补充证据缺口');
+    expect(formal).toContain('已证实未达成的准则列为 BLOCKER');
+    expect(formal).toContain('无法确认也无法证伪的关键准则列为 UNCERTAIN');
+    expect(light).toContain('仅不影响验收的补充证据缺口为 WARNING');
+    expect(review).toContain('BLOCKER 回退 Execute，UNCERTAIN 阻塞并请求用户决策，WARNING 记录后可继续');
+    expect(analysis.requiredContext.join('\n')).toContain('BACKGROUND_RESEARCH 不要求候选方案');
+    expect(analysis.checks).toContain('BACKGROUND_RESEARCH 只允许针对信息缺口给出事实性补查建议');
+  });
+
   test('Review 分级路由契约：双信号路由 + Brief 路径化 + 底线不变量', () => {
     const review = skill('oceanus-review').content;
     const oracleSystem = createOracleAgent().system!;

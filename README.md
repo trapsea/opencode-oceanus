@@ -47,7 +47,7 @@ npm install -g @opencode/cli
 | `librarian` | 外部文档 / 库研究 | subagent |
 | `oracle` | 正式 Review 审查者（graded：PASS/WARN/FAIL）＋架构/调试顾问（consult）与方案分析（analysis） | subagent |
 | `designer` | 视觉设计迭代（样式 / 布局 / 动效开发与润色） | subagent |
-| `fixer` | 逃生舱执行（大批量并行机械实现，需满足逃生舱三条件） | subagent |
+| `fixer` | Fixer执行（大批量并行机械实现，需满足Fixer三条件） | subagent |
 | `observer` | 视觉 / 多媒体分析（**默认启用**，需要视觉模型） | subagent |
 
 `explorer`、`librarian`、`oracle` **只读**，不写任何文件、不委派、不执行 task（调研结果在回复中以七字段结构返回，不落盘）；`observer` 默认启用（需要视觉模型；无视觉模型时可经 `disabled_agents` 显式禁用）。`prometheus` 是受限主 agent：用户直接切换开启研究/规划会话，产出喂给执行的研究结论与可执行方案；与 `oceanus`/`sisyphus`/`oracle` 同属 preset 主力档（内置厂商 blueprint 会为其分配主力模型；未配置 preset 时跟随会话模型，可用 `agents.prometheus.model` 单独指定）。
@@ -214,7 +214,7 @@ Agent 负责路由、委派和阶段推进；Skill 负责阶段契约、输入/�
 | **Intake** | `Sisyphus 直接了解背景、完成最小需求 intake、技术环境调研（代码项目：优先说明文档，按需读构建配置）、分类任务，并在代码调研开始前预判触发 CBM 首次初始化（分类后修正偏差）；不做方案决策 | Intake 结构化摘要 |
 | **discuss** | Sisyphus 消费 Intake 已确认的执行配置，负责研究、澄清与方案决策；复杂架构或高风险业务取舍可按需委派 `@oracle`（analysis）提供 advisory；澄清完成后以方案总批准单问完成方向批准 | `.oceanus/spec/` |
 | **Plan** | Sisyphus 负责拆分任务、依据 spec 自查依赖/范围/验证并维护进度台账；复杂架构或高风险业务可按需咨询 Oracle advisory | `.oceanus/plan/` + 批准记录 |
-| **Execute** | 主 agent 按计划顺序直接执行（读代码/编辑/测试），上下文缺口委派 `@explorer` 补侦察；批量机械任务满足逃生舱三条件（文件集完全不相交 + 机械同构 + 任务数 ≥3）时并行 `@fixer`；视觉迭代任务 `@designer`；需求变化回 discuss，结构变化回 Plan | 代码变更 + 更新后的计划 |
+| **Execute** | 主 agent 按计划顺序直接执行（读代码/编辑/测试），上下文缺口委派 `@explorer` 补侦察；批量机械任务满足Fixer三条件（文件集完全不相交 + 机械同构 + 任务数 ≥3）时并行 `@fixer`；视觉迭代任务 `@designer`；需求变化回 discuss，结构变化回 Plan | 代码变更 + 更新后的计划 |
 | **Review** | Sisyphus 收集证据、运行基础验证并将正式审查委派 `@oracle`（双信号分级路由）；CBM 可按最终 diff 刷新索引但 fail-open | 审查报告 |
 | **Finish** | Sisyphus 只读 Review 报告并收口，不测试、不构建、不调用 CBM、不委派、不修改文件 | 交付总结 |
 
@@ -297,7 +297,7 @@ CBM 缓存根优先级为 `codebaseMemory.cacheDir` → 外部 `CBM_CACHE_DIR` �
     "balanced": {
       "explorer": {
         "model": "ollama-cloud/deepseek-v4-flash",
-        "temperature": 0.2
+        "request": { "body": { "temperature": 0.2 } }
       },
       "oracle": {
         "model": [
@@ -309,13 +309,13 @@ CBM 缓存根优先级为 `codebaseMemory.cacheDir` → 外部 `CBM_CACHE_DIR` �
     },
     "fast": {
       "explorer": { "model": "openai/gpt-5.6-luna#fast" },
-      "fixer": { "temperature": 0.2 }
+      "fixer": { "steps": 60, "request": { "body": { "temperature": 0.2 } } }
     }
   },
   "agents": {
     // 显式 agents 优先于当前 preset；此处只覆盖需要例外的字段
     "oceanus":  { "model": "openai/gpt-5.6-luna" },
-    "explorer": { "temperature": 0.4 },
+    "explorer": { "request": { "body": { "temperature": 0.4 } } },
     "designer": { "color": "#FFB3BA" }
   },
   "disabled_agents": [],
@@ -348,7 +348,9 @@ CBM 缓存根优先级为 `codebaseMemory.cacheDir` → 外部 `CBM_CACHE_DIR` �
 `presets.<name>.<agent>` 或 `agents.<agent>` 支持的完整字段：
 
 - `model`：字符串（如 `provider/model` 或 `provider/model#variant`），或非空数组；数组元素可为模型字符串，也可为 `{ "id": "provider/model", "variant": "name" }`。由于 v2 agent 只接受单个 `ModelRef`，数组仅取第一项；未配置时跟随当前会话模型。
-- `temperature`：`0` 至 `2` 的数字，映射到 agent 请求设置。
+- `steps`：正整数，限制 agent 的模型步骤数；达到上限时宿主要求其总结。默认不设置 agent 步数上限；按需配置时，过低会导致任务提前结束。
+- `request.body.temperature`：`0` 至 `2`，按 agent 场景设置默认值；实际模型支持的范围可能更窄。旧的 agent 顶层 `temperature` 不再支持，已有配置须迁移到 `request.body.temperature`。插件不再接受 `request.body.top_p`，已有配置需删除。
+- **运行时限制**：OpenCode V2 当前保留 agent 的 `request.body`，但不会将其发送给模型；界面显示不代表采样参数生效。需实际生效时应在支持参数的 provider、model 或 model variant 层配置；这可能影响使用同一配置的其他 agent。
 - `variant`：模型变体字符串；可与模型配置配合使用。
 - `prompt`：覆盖 agent 系统提示词。
 - `orchestratorPrompt`：覆盖编排器提示词。

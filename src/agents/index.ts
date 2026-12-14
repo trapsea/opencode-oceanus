@@ -88,9 +88,8 @@ function applyOverrides(
   if (model) {
     agent.model = model;
   }
-  if (override.temperature !== undefined) {
-    agent.temperature = override.temperature;
-  }
+  if (override.steps !== undefined) agent.steps = override.steps;
+  if (override.request?.body) agent.requestBody = { ...agent.requestBody, ...override.request.body };
   if (override.description) {
     agent.description = override.description;
   }
@@ -201,12 +200,13 @@ export function createAgents(
     }
   }
 
-  return [
+  const agents = [
     oceanus,
     ...(sisyphus ? [sisyphus] : []),
     ...(prometheus ? [prometheus] : []),
     ...subAgents,
   ];
+  return agents;
 }
 
 /** 供插件入口使用的最终 agent 定义列表 */

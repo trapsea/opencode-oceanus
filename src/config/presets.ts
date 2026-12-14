@@ -160,7 +160,7 @@ export function describeOverride(override: AgentOverrideConfig): string {
     bits.push(typeof first === 'string' ? first : first.id);
   }
   if (typeof override.variant === 'string') bits.push(`variant=${override.variant}`);
-  if (typeof override.temperature === 'number') bits.push(`temp=${override.temperature}`);
+  if (typeof override.request?.body?.temperature === 'number') bits.push(`temp=${override.request.body.temperature}`);
   if (override.skills?.length) bits.push(`skills=${override.skills.length}`);
   if (override.mcps?.length) bits.push(`mcps=${override.mcps.length}`);
   if (override.options && Object.keys(override.options).length > 0) bits.push('options');

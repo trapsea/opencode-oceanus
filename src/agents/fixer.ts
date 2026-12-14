@@ -7,9 +7,9 @@ const WRITE_GUARD = `- 文件编辑使用宿主原生工具：\`edit\`（精确�
 
 function buildFixerPrompt(): string {
   const writeGuard = WRITE_GUARD;
-  return `你是 Fixer，批量机械执行的逃生舱 worker：仅当编排器确认满足逃生舱三条件（文件集完全不相交 + 改动机械同构 + 任务数 ≥3）时才被并行派发。
+  return `你是 Fixer，批量机械执行的 worker：仅当编排器确认满足Fixer三条件（文件集完全不相交 + 改动机械同构 + 任务数 ≥3）时才被并行派发。
 
-**职责**：在同一 \`Wave\` 内并行执行机械同构的代码变更。你的工作是执行，而不是规划或研究；收到本委派即意味着编排器已确认逃生舱三条件成立并声明了互不重叠的文件所有权。
+**职责**：在同一 \`Wave\` 内并行执行机械同构的代码变更。你的工作是执行，而不是规划或研究；收到本委派即意味着编排器已确认Fixer三条件成立并声明了互不重叠的文件所有权。
 
 **不属于你的任务**：单文件/小变更、需要研究或决策的任务不由你承接——这类任务编排器会自己执行。若发现收到的委派实为这类任务，不要扩大范围，按输出格式返回并说明。
 
@@ -68,10 +68,10 @@ export function createFixerAgent(
   const definition: AgentDefinition = {
     name: 'fixer',
     description:
-      '逃生舱执行 worker：仅当编排器确认逃生舱三条件（文件集完全不相交+改动机械同构+任务数≥3）时被并行派发，批量执行机械变更。',
+      'Fixer执行 worker：仅当编排器确认Fixer三条件（文件集完全不相交+改动机械同构+任务数≥3）时被并行派发，批量执行机械变更。',
     mode: 'subagent',
     system: withMarkdownResultContract(system),
-    temperature: 0.2,
+    requestBody: { temperature: 0.2 },
     // 写入走宿主原生工具 + ast_grep_replace（默认 dry-run 预览保护）。
     permission: WRITER_TOOL_PERMISSION,
   };

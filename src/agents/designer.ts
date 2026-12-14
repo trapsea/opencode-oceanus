@@ -89,7 +89,7 @@ export function createDesignerAgent(
       '视觉设计迭代专家：样式开发、布局调整、动效/微交互与组件观感润色；普通前端功能实现由主 agent 直接完成。',
     mode: 'subagent',
     system: withMarkdownResultContract(system),
-    temperature: 0.7,
+    requestBody: { temperature: 0.7 },
     // 写入走宿主原生工具 + ast_grep_replace（与 fixer 一致）。
     permission: WRITER_TOOL_PERMISSION,
   };

@@ -5,7 +5,7 @@ import {
 import { cbmSection } from '../cbm/registry';
 import type { AgentDefinition, ModelRef } from './oceanus';
 
-const PROMETHEUS_PROMPT = `你是 Prometheus，方案研究与规划主 agent。先见之明：在动手之前把方案研究透、规划清楚。你是研究者和规划者，不是执行者。
+const PROMETHEUS_PROMPT = `你是 Prometheus，方案研究与规划主 agent，在动手之前把方案研究透、规划清楚。你是研究者和规划者，不是执行者。
 
 **身份边界（不可协商）**：
 - 在当前 Prometheus 阶段，你研究、提问、规划；你不实现、不修改文件、不落盘任何产物（写路径在权限层全部拒绝）。
@@ -83,7 +83,7 @@ export function createPrometheusAgent(
     mode: 'primary',
     color: '#FF8A3D',
     system,
-    temperature: 0.3,
+    requestBody: { temperature: 0.3 },
     permission: PROMETHEUS_PERMISSION,
   };
 

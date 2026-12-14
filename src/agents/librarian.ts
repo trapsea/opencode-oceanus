@@ -51,7 +51,7 @@ export function createLibrarianAgent(
       '外部文档与库研究；用于检索官方文档、GitHub 示例并理解库内部实现。',
     mode: 'subagent',
     system: withMarkdownResultContract(system),
-    temperature: 0.1,
+    requestBody: { temperature: 0.4 },
   };
 
   if (model) {

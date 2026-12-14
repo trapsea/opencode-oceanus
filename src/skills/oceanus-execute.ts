@@ -12,7 +12,7 @@ const OCEANUS_EXECUTE_SKILL: SkillDefinition = {
 name: oceanus-execute
 category: phase
  input: 已批准 spec/plan
-owner: Sisyphus 主 Agent（默认直接实现；@fixer 仅逃生舱场景并行，只持有显式分配的文件范围）
+owner: Sisyphus 主 Agent（默认直接实现；@fixer 仅Fixer场景并行，只持有显式分配的文件范围）
 output: 实现与证据
  entry: plan 自查完成
 exit: 任务终态
@@ -25,7 +25,7 @@ description: Sisyphus 工作流第 4 阶段——执行。默认由主 agent 按
 # Sisyphus 第 4 阶段 — 执行
 
 ## 目标
-Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自己执行全部实现工作，仅将调研、隔离与逃生舱批量机械任务条件委派。
+Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自己执行全部实现工作，仅将调研、隔离与Fixer批量机械任务条件委派。
 
 可靠地执行计划：按计划顺序直接实现，逐任务验证并完整跟踪。
 
@@ -41,7 +41,7 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 3. **高风险与大输入处理** — 高风险公共符号、接口或配置契约修改前 → ${CBM_LOOKUP_ORDER_NOTE}：先用 search_graph 定位 exact symbol，再做 trace_path 调用链/影响面追踪（depth 按 depth 场景规则），或委派 @oracle(consult) 咨询影响面与方案。Cypher 保持 \`cbm_query\`。网页/外部文档 → @librarian，图像/PDF → @observer，预期超过 ~2000 行的命令输出 → shell 管道截断或委派 @explorer。**Code Mode 调用纪律**：${CODEMODE_CALLING_PROTOCOL}
 4. **任务开工前更新（SDD 模式）** — SDD 开启时，任务开工前把该任务 ledger 行从 \`pending\` 更新为 \`in_progress\`（含执行者与时间戳），ledger 由主 agent 串行写入。SDD 关闭时用 \`todowrite\` 同步 todo 即可，不写文件。绝不要因为更新 progress-ledger 而中断或推迟当前任务。
 5. **每个任务完成即验证并更新** — 任一任务完成后，立即运行或核验其声明的验证（typecheck/test/适用时真实表面验证；browser_verify 开启的前端任务，真实表面验证含 agent-browser 渲染截图/交互断言，见「浏览器验证」节），然后记录 \`completed\`/\`failed\`/\`blocked\`（SDD 模式写入 ledger 行，含证据、时间戳、备注；非 SDD 更新 todo）。同时记录该任务**实际实现代码 diff 行数**（git diff --stat 或等价方式，测试代码不计入），与 plan 预估行数一并写入备注，供 review 对比。
-6. **执行委派逃生舱（唯一并行执行例外）** — 仅当「文件集完全不相交 + 改动机械同构 + 任务数 ≥3」三条件同时满足时，才把该批量任务拆给多个 @fixer 并行：在同一轮发起多个独立的 \`subagent({ agent, description, prompt, background: true })\` 调用（每个任务的 description 中都要有 lane marker），依赖任务等待其终态结果，返回后由主 agent 核验其声明的验证再记终态。三条件任一不满足时不得拆分，一律主 agent 自己实现。
+6. **执行委派Fixer（唯一并行执行例外）** — 仅当「文件集完全不相交 + 改动机械同构 + 任务数 ≥3」三条件同时满足时，才把该批量任务拆给多个 @fixer 并行：在同一轮发起多个独立的 \`subagent({ agent, description, prompt, background: true })\` 调用（每个任务的 description 中都要有 lane marker），依赖任务等待其终态结果，返回后由主 agent 核验其声明的验证再记终态。三条件任一不满足时不得拆分，一律主 agent 自己实现。
 7. **同步 todo 列表** — 保持内存中的 todo 与 ledger（SDD 模式）一致：将 plan 任务登记为 \`pending\`，任务开工时将当前任务标记为 \`in_progress\`，仅在获得终态结果和验证证据后将其标记为 \`completed\`/\`failed\`/\`blocked\`。
 
 8. **BLOCKER 修复后的去向（执行配置 review_loop 控制）** — 当 Review 回退的 BLOCKER 清单中全部任务都达到 \`completed\` 并取得当前状态验证证据后：开启「Review 循环执行」时主流程自动重新进入 Review（重新加载 oceanus-review 执行复审），只有复审通过才进入 Finish，复审产生新的 BLOCKER 时继续同一自动闭环并累计轮次，达到三轮上限才请求用户；关闭（默认）时直接自动进入 Finish，不重新 Review，并把修复与验证证据交回 Review 主流程更新完成矩阵。两种模式都不得在 Execute 完成处等待用户提示。
@@ -89,7 +89,7 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 
 ## 当前目录执行
 
-所有实现工作（主 agent 与逃生舱 @fixer worker）始终使用当前目录。执行委派仅限逃生舱场景（三条件：文件集完全不相交 + 改动机械同构 + 任务数 ≥3），此时同一批次内声明的 \`Files\` 完全不重叠、没有共享状态、资源或生成目录交互；只读调研并行无文件所有权要求。Worker 不得运行 \`git add\`、\`git commit\`、\`git reset\`、分支或隔离工作区操作，也不得编辑其声明的 \`Files\` 之外的内容。
+所有实现工作（主 agent 与Fixer @fixer worker）始终使用当前目录。执行委派仅限Fixer场景（三条件：文件集完全不相交 + 改动机械同构 + 任务数 ≥3），此时同一批次内声明的 \`Files\` 完全不重叠、没有共享状态、资源或生成目录交互；只读调研并行无文件所有权要求。Worker 不得运行 \`git add\`、\`git commit\`、\`git reset\`、分支或隔离工作区操作，也不得编辑其声明的 \`Files\` 之外的内容。
 
 ## 计划变更与重新规划
 
@@ -130,7 +130,7 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 - [ ] 已按 plan 任务顺序执行：依赖未终态时先完成前置任务，不跳序
 - [ ] 每个任务由主 agent 直接实现（读代码、编辑、测试）；上下文缺口已委派 @explorer 补侦察，而非自行全量扫库
 - [ ] 高风险修改前已完成 CBM 符号定位与调用链/影响面追踪（按 CBM 检索顺序，唯一健康 project 已确认）或 @oracle(consult)；大输入已隔离（@librarian/@observer/输出截断）
-- [ ] 逃生舱拆分仅在「文件集完全不相交 + 改动机械同构 + 任务数 ≥3」三条件同时满足时发生，且每个 @fixer 任务使用不同 lane marker、依赖任务已等待终态结果
+- [ ] Fixer拆分仅在「文件集完全不相交 + 改动机械同构 + 任务数 ≥3」三条件同时满足时发生，且每个 @fixer 任务使用不同 lane marker、依赖任务已等待终态结果
 - [ ] 已核验并整合全部结果、解决冲突
 - [ ] SDD 模式：ledger 在任务开工前与每任务终态后更新；非 SDD：todo 与任务状态一致
 - [ ] Todo 列表与任务状态一致
@@ -139,18 +139,18 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 - [ ] 已声明执行证据等级：strict=RED+GREEN+real-surface，light=test-after+测试，exempt=白名单+理由
 - [ ] 证据完整且绑定当前状态；缺失或过时不得通过，公共符号/高风险变更已升级 strict
 - [ ] 修复/重试循环 ≤3 轮，第 3 轮失败停止自动重试并按 3 轮中断上报模板用 \`question\` 上报用户
-- [ ] 所有工作均在当前目录执行；逃生舱 workers 仅使用已声明且不重叠的 \`Files\`，不执行 git、分支或隔离工作区操作
+- [ ] 所有工作均在当前目录执行；Fixer workers 仅使用已声明且不重叠的 \`Files\`，不执行 git、分支或隔离工作区操作
  - [ ] 实质性变更按类型返回 discuss/Plan 或 Plan，并完成相应自查
 
 ## 规则
-- 默认主 agent 自己执行；执行委派仅限逃生舱三条件（文件集完全不相交 + 改动机械同构 + 任务数 ≥3）同时满足时的批量 @fixer 并行，使用真实的 background 参数：\`subagent({ agent, description, prompt, background: true })\`，每个任务的 description 使用不同 lane marker。
+- 默认主 agent 自己执行；执行委派仅限Fixer三条件（文件集完全不相交 + 改动机械同构 + 任务数 ≥3）同时满足时的批量 @fixer 并行，使用真实的 background 参数：\`subagent({ agent, description, prompt, background: true })\`，每个任务的 description 使用不同 lane marker。
 - 只读调研（@explorer/@librarian/@oracle 场景/@observer）可在同一轮并行派发，无文件所有权要求；调研委派使用调研简报。
 - 被拒绝后绝不将未改变的任务再次派给同一 specialist；先调整范围或上下文。
 - **修复循环上限统一 3 轮**：单个任务的失败修复/重派遣最多 3 轮；第 3 轮仍失败则标记 blocked 并停止自动重试，按 3 轮中断上报模板用 \`question\` 上报。
 - **探索性尝试循环上限**：同一目标的探索性尝试（环境/实例启动、隔离环境搭建、绕行 workaround、探测性命令）连续失败达 3 次必须停止换路：回到 plan 重估前提，或按 3 轮中断上报模板上报（模板须含推荐项及理由）；不得无限换姿势重试。
 - 仅当写入范围不冲突时，才允许并行后台任务；并行 workers 不得写入共享 progress ledger，主 agent 串行更新 ledger，避免任务记录相互覆盖。
 - **CBM 边界**：高风险公共符号修改前先按 codebase-memory-mcp 优先规则做 search → trace/impact（direct MCP 优先、cbm_* wrapper 兜底）。Cypher 仍用 cbm_query。普通机械修改不强制查询；修改后影响面由 Review 阶段复查。
-- 逃生舱 workers 不得运行 \`git add\`/\`commit\`/\`reset\`、分支或隔离工作区操作，也不得编辑其声明的 \`Files\` 之外的文件。
+- Fixer workers 不得运行 \`git add\`/\`commit\`/\`reset\`、分支或隔离工作区操作，也不得编辑其声明的 \`Files\` 之外的文件。
 - 遵循上面的失败优先纪律；除非变更符合豁免白名单且已记录理由，否则不得跳过 RED→GREEN。
 - 仅凭测试通过绝不声称任务完成；必须提供真实表面制品。
 - Plan-Change 后：需求或验收标准变化回 discuss/Plan；结构性变更回 Plan 自查。按需 Oracle 建议始终不阻断执行。

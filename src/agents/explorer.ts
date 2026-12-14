@@ -53,7 +53,7 @@ export function createExplorerAgent(
       '快速代码库侦察与上下文隔离：定位文件/符号/模式，直接在回复中返回浓缩事实清单；用于回答“X 在哪里”。',
     mode: 'subagent',
     system: withMarkdownResultContract(system),
-    temperature: 0.1,
+    requestBody: { temperature: 0.3 },
   };
 
   if (model) {

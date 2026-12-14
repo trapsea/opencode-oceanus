@@ -75,7 +75,7 @@
 ## 2.0.7 → 2.0.10 兼容性审查（2026-09-20）
 
 - `ToolEditor.list()` 是唯一 plugin 声明新增面；Oceanus 只通过 `ctx.tool.transform` 注册工具，不枚举宿主工具，**无需代码调整**。
-- provider/model/agent 请求设置的 schema 收敛：`compaction` 由顶层 `{ mode: "local" } | { mode: "provider"; threshold? }` 改为 `settings.compaction: { type: "summary" } | { type: "native" }`，`transport` 同样迁入 `settings`。Oceanus 不消费 provider/model 字段；对 agent `request.settings` 写入的 `temperature` 和自定义 options 仍受扩展 record 支持，**无需代码调整**。
+- provider/model/agent 请求设置的 schema 收敛：`compaction` 由顶层 `{ mode: "local" } | { mode: "provider"; threshold? }` 改为 `settings.compaction: { type: "summary" } | { type: "native" }`，`transport` 同样迁入 `settings`。自定义 options 保留在 `request.settings`；采样参数改写入 agent `request.body`。OpenCode V2 官方文档注明 agent 请求覆盖当前不会随模型请求发送，因此不能将采样参数配置展示视为实际生效；需要生效时应在支持该参数的 provider/model/variant 层配置。`steps` 为 agent 顶层字段，会实际限制模型步骤。
 - `@opencode/client` 的 `SessionStatus` 声明未变，`src/tui.tsx` 的类型消费安全；`EnsureTiming.attempts` 移除及 shell status 联合重排均未命中 Oceanus。
 - 本次升级仅已完成静态兼容性审查。真实 `@opencode/cli@2.0.10` 中的插件加载、agent/skill/tool/hook 注册、更新桥接与 TUI sidebar 仍是交付前运行时复测项；不得将类型、mock 或构建通过表述为真实 Host 通过。
 

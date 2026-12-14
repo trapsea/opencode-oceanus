@@ -33,7 +33,7 @@ export function createSisyphusAgent(
     mode: 'primary',
     color: '#3FFFCC',
     system,
-    temperature: 0.1,
+    requestBody: { temperature: 0.4 },
   };
 
   if (model) {

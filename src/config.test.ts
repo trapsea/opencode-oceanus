@@ -5,14 +5,34 @@ import {
 } from './config/loader';
 import { PluginConfigSchema } from './config/schema';
 import { getAutoUpdateConfig } from './config/utils';
+import { createAgents } from './agents';
 
 describe('agent preset 配置 schema', () => {
+  test('V2 参数覆盖和范围校验', () => {
+    const parsed = PluginConfigSchema.parse({
+      agents: { oracle: { steps: 25, request: { body: { temperature: 0 } } } },
+    });
+    const oracle = createAgents(parsed).find((agent) => agent.name === 'oracle')!;
+    expect(oracle.steps).toBe(25);
+    expect(oracle.requestBody).toEqual({ temperature: 0 });
+    expect(PluginConfigSchema.safeParse({ agents: { oracle: { steps: 0 } } }).success).toBe(false);
+    expect(PluginConfigSchema.safeParse({ agents: { oracle: { temperature: 0.7 } } }).success).toBe(false);
+    expect(PluginConfigSchema.safeParse({ agents: { oracle: { request: { body: { top_p: 0.5 } } } } }).success).toBe(false);
+  });
+
+  test('全部角色默认不设置步骤上限，并保留采样默认值', () => {
+    for (const agent of createAgents()) {
+      expect(agent.steps).toBeUndefined();
+      expect(typeof agent.requestBody?.temperature).toBe('number');
+      expect(agent.requestBody?.top_p).toBeUndefined();
+    }
+  });
   test('支持顶层 preset 和 presets', () => {
     const result = PluginConfigSchema.safeParse({
       preset: 'fast',
       presets: {
         fast: {
-          explorer: { model: 'openai/gpt-5', temperature: 0.2 },
+          explorer: { model: 'openai/gpt-5', request: { body: { temperature: 0.2 } } },
         },
       },
     });
@@ -46,17 +66,17 @@ describe('agent preset 配置 schema', () => {
       {
         preset: 'default',
         presets: { default: { explorer: { model: 'user/model' } } },
-        agents: { fixer: { temperature: 0.2 } },
+        agents: { fixer: { request: { body: { temperature: 0.2 } } } },
       },
       {
-        presets: { default: { explorer: { temperature: 0.8 } } },
+        presets: { default: { explorer: { request: { body: { temperature: 0.8 } } } } },
         agents: { fixer: { model: 'project/model' } },
       },
     );
 
     expect(resolvePresetAgents(merged)).toEqual({
-      explorer: { model: 'user/model', temperature: 0.8 },
-      fixer: { temperature: 0.2, model: 'project/model' },
+      explorer: { model: 'user/model', request: { body: { temperature: 0.8 } } },
+      fixer: { request: { body: { temperature: 0.2 } }, model: 'project/model' },
     });
   });
 

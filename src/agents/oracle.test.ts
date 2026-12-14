@@ -8,7 +8,7 @@ describe('oracle 基础定义', () => {
     const definition = createOracleAgent();
     expect(definition.name).toBe('oracle');
     expect(definition.mode).toBe('subagent');
-    expect(definition.temperature).toBe(0.1);
+    expect(definition.requestBody?.temperature).toBe(0.1);
   });
 
   test('description 涵盖 consult/analysis 顾问场景', () => {
@@ -47,7 +47,7 @@ describe('oracle 场景路由段', () => {
   test('analysis 场景：结构化对比且不输出门禁格式、不替代用户决策', () => {
     const system = createOracleAgent().system!;
     expect(system).toMatch(/方案对比/);
-    expect(system).toMatch(/不.*输出.*\[OKAY\]|\[OKAY\].*不|误解析/);
+    expect(system).toContain('不输出 OKAY/REJECT 等放行结论');
     expect(system).toMatch(/不替代用户决策/);
   });
 
@@ -56,7 +56,7 @@ describe('oracle 场景路由段', () => {
     expect(system).toContain('goal-backward');
     expect(system).toContain('edge_coverage');
     expect(system).toContain('required_property');
-    expect(system).toContain('不输出 OKAY/REJECT 等放行 verdict');
+    expect(system).toContain('不输出 OKAY/REJECT 等放行结论');
   });
 
   test('consult 场景为可选顾问且声明信息缺口', () => {
@@ -85,7 +85,7 @@ describe('oracle 内嵌场景标准指令（0.46.1 修复：注册表 checks 不
   test('内嵌 analysis 完整检查清单与必附上下文', () => {
     const system = createOracleAgent().system!;
     expect(system).toContain('## Oracle 场景：analysis');
-    expect(system).toContain('**必附上下文**');
+    expect(system).toContain('**所需上下文**');
     expect(system).toContain('信息缺口');
     expect(system).toContain('spec / intake 报告路径');
     expect(system).toContain('会话内已回收的 research_brief / findings');
@@ -140,6 +140,28 @@ describe('oracle 提示词覆盖逻辑', () => {
     const definition = createOracleAgent(undefined, undefined, '追加段落');
     expect(definition.system).toContain('战略技术顾问');
     expect(definition.system).toContain('追加段落\n\n\n## 返回格式（强制）');
+  });
+
+  test('SDD 关闭允许结构化摘要，但关键依据仍须独立核验', () => {
+    const system = createOracleAgent().system!;
+    expect(system).toContain('SDD 关闭时允许委派方提供结构化需求');
+    expect(system).toContain('对实际文件和 diff 独立核验');
+    expect(system).toContain('无法核验的关键依据按信息缺口处理');
+    expect(system).toContain('不适用或未启用的产物不得仅因不存在而判为缺口');
+  });
+
+  test('背景研究不被强制要求对比方案或推荐', () => {
+    const system = createOracleAgent().system!;
+    expect(system).toContain('BACKGROUND_RESEARCH 不做方案对比、不提供推荐');
+    expect(system).toContain('方案对比与推荐标记不适用');
+  });
+
+  test('正式与轻量审查均阻止关键不确定项放行', () => {
+    const system = createOracleAgent().system!;
+    expect(system).toContain('存在 BLOCKER 或关键 UNCERTAIN 时为 FAIL');
+    expect(system).toContain('FAIL=存在 BLOCKER 或 UNCERTAIN');
+    expect(system).toContain('仅不影响验收的补充证据缺口为 WARNING');
+    expect(system).toContain('UNCERTAIN 是核验状态而非 severity');
   });
 
   test('customPrompt 与 customAppendPrompt 同时提供时 customPrompt 优先', () => {

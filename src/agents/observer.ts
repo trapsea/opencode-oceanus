@@ -43,7 +43,7 @@ export function createObserverAgent(
       '视觉分析；用于解读图像、截图、PDF 和图表，在不加载原始文件到主上下文的情况下提取结构化观察结果。需要支持视觉的模型。',
     mode: 'subagent',
     system: withMarkdownResultContract(system),
-    temperature: 0.1,
+    requestBody: { temperature: 0.1 },
   };
 
   if (model) {

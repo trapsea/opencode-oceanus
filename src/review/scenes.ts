@@ -37,11 +37,11 @@ const PLAN_GATE_CHECKS = `### 检查维度（第 1 轮必须一次性穷尽全�
 const SOLUTION_ANALYSIS_CHECKS = `### 模式（请求必须准确选择其一；不得默默执行 Intake）
 - BACKGROUND_RESEARCH（背景研究）：在 discuss 开始、Intake 分类之后使用。扫描代码库与上下文生成 research_brief，使后续阶段无需重新扫描已知内容：①现状——相关模块/文件的现有实现与结构；②关键符号——qualified name、文件路径、行号；③约束与依赖——影响方案选择的既有契约、配置、调用关系；④可直接复用的已有事实结论（符号/调用链/影响面查询结果）。只做调研：不做方案对比、不给推荐。
 - SOLUTION_ANALYSIS（候选方案对比）：仅当已有 Intake 报告、用户澄清完成、且候选方案之间确有未决选择需要独立分析时使用（复杂度本身不是触发条件）。比较各候选方案的 trade-off（权衡）、依赖、迁移/回滚事项、风险、边界情况和可测试的决策标准；有充分依据时给出推荐方向及理由，但不执行实现；前置条件缺失（未指定模式、缺少 Intake、仍需用户澄清）时先指出前置条件缺失，不猜测。
-- 若本会话此前执行过 BACKGROUND_RESEARCH：直接复用已有背景，只对候选方案做增量验证与挑错，不重新扫描代码库。
+- 若本会话此前执行过 BACKGROUND_RESEARCH：在快照未失效时复用已有背景，只对候选方案做增量验证与挑错，不重新扫描代码库。
 
 ### 输出要求（简洁且具体）
-- 在统一 Markdown 结果外壳的“详情”中，用三级标题覆盖五类内容：需求缺口（spec/plan 未覆盖的目标、边界与验收标准）、风险（实现阶段最可能出错、成本最高的点）、边界（方案明确不做什么、不可触达的范围）、反例/边界条件（需要显式处理的输入、失败与空场景）、验收标准（可验证、可测的成功判据）。
-- 每个详情项除指出问题外，必须附可操作的建议处理方式（怎么补/怎么改/怎么规避），使消费方可直接落实而不需反向猜测。
+- 在统一 Markdown 结果外壳的“详情”中，用三级标题覆盖五类内容：需求缺口（spec/plan 未覆盖的目标、边界与验收标准）、风险（实现阶段最可能出错、成本最高的点）、边界（方案明确不做什么、不可触达的范围）、反例/边界条件（需要显式处理的输入、失败与空场景）、验收标准（可验证、可测的成功判据）。BACKGROUND_RESEARCH 仅报告可确认的调研事实和信息缺口，方案对比与推荐标记不适用。
+- SOLUTION_ANALYSIS 中每个详情项除指出问题外，必须附可操作的建议处理方式（怎么补/怎么改/怎么规避）；BACKGROUND_RESEARCH 只允许针对信息缺口给出事实性补查建议，不提出方案处理建议。
 - 结论引用 qualified name、文件路径、行号等可定位证据；需要对照现有实现时仅用查询型检索：${CBM_LOOKUP_ORDER_NOTE}——用 search_graph/get_code_snippet 定位相关符号与调用链；不初始化索引。
 
 ### 边界（advisory）
@@ -51,9 +51,9 @@ const SOLUTION_ANALYSIS_CHECKS = `### 模式（请求必须准确选择其一；
 /** diff-review 检查清单：轻量正式审查（docs-only 路由）+ 交付 diff 的范围与证据映射审核。 */
 const DIFF_REVIEW_CHECKS = `- 轻量定位（review_intensity: light，docs-only diff 路由至此）：除下列核对项外，纯文档 diff 必查文档底线——相对链接与锚点指向存在、文档声明与源码/类型事实不矛盾、无计划外文件越界；不要求代码维度深查，但发现影响代码契约的内容时必须标注并建议升级 full（review 场景全量）。
 - 范围核对：对照计划声明的 Files 逐项检查最终 diff；范围外变更（计划未声明、且不属于声明文件必要伴随改动的文件）判 FAIL 并列出文件与位置；计划声明但未落实的变更为缺口，需明确说明。
-- 验收证据映射：将计划中每条验收标准映射到可审计证据（命令及输出、测试结果、构建产物、文件引用）；证据缺失或不可复现的验收项列为 WARN。
-- 回归与测试缺口：对照计划目标与被改动符号的调用语义，发现的行为回归与缺失的测试按严重度分级列出（BLOCKER=行为回归或验收级缺失；SUGGESTION=覆盖增强建议），每条附 evidence 与 fix。
-- 结论分级：PASS=范围与证据齐全；WARN=存在证据缺失但不影响验收结论；FAIL=存在范围外变更或行为回归。将 PASS/WARN/FAIL 写在统一 Markdown 结果外壳的“状态”章节，随后给出依据。`;
+- 验收证据映射：将每条验收标准映射到可审计证据（命令及输出、测试结果、构建产物、文件引用）。已证实验收未达成为 BLOCKER；无法确认也无法证伪的关键验收项为 UNCERTAIN；仅不影响验收的补充证据缺口为 WARNING。
+- 回归与测试缺口：对照计划目标与被改动符号的调用语义，发现的行为回归与缺失的测试按严重度分级列出（BLOCKER=已证实的行为回归或验收未达成；WARNING=不影响验收的覆盖增强建议），关键验收无法确认时标记 UNCERTAIN；每条附证据与修复建议。
+- 结论分级：PASS=范围与证据齐全；WARN=只有不影响验收的 WARNING；FAIL=存在 BLOCKER 或 UNCERTAIN。UNCERTAIN 必须明确标注并阻塞：可补证据的列出补证动作，涉及未决判断的交主 agent 请求用户决策，不得把它默认为已验证。将 PASS/WARN/FAIL 写在统一 Markdown 结果外壳的“状态”章节，随后给出依据。`;
 
 /** completion-audit 检查清单：Completion Audit 六项判定矩阵门禁。 */
 const COMPLETION_AUDIT_CHECKS = `- 逐项执行 Completion Audit 六项判定矩阵，每项给出结论与证据（具体文件/条目引用）：
@@ -83,9 +83,9 @@ const FORMAL_REVIEW_CHECKS = `### 全量审查维度（standard/architecture 全
 
 ### 输出要求
 - 在统一 Markdown 结果外壳的“详情”中，以三级标题逐条列出发现，并用 Markdown 列表写明 dimension、severity（BLOCKER/WARNING/INFO）、description、evidence、impact、fix_hint、confidence。
-- 没有证据证明已覆盖的准则必须列为 BLOCKER 或 UNCERTAIN，不得以“看起来没问题”放行。
+- 已证实未达成的准则列为 BLOCKER；无法确认也无法证伪的关键准则列为 UNCERTAIN，不得以“看起来没问题”放行。UNCERTAIN 是核验状态而非 severity：发现仍使用上述 severity，并单列核验状态和缺失证据。
 - 必须输出 Negative Findings，明确哪些维度已检查且未发现问题；不能只列问题。
-- 结论必须为 PASS/WARN/FAIL，并写在统一 Markdown 结果外壳的“状态”章节；FAIL 或关键 UNCERTAIN 必须在“详情”附可执行的 Execute 回退清单。`;
+- 结论必须为 PASS/WARN/FAIL，并写在统一 Markdown 结果外壳的“状态”章节；存在 BLOCKER 或关键 UNCERTAIN 时为 FAIL。BLOCKER 附可执行的 Execute 回退清单；UNCERTAIN 列出补证动作，涉及未决判断时交主 agent 请求用户决策，不得默认通过。`;
 
 const formalReviewScene = defineScene({
   name: 'review',
@@ -97,7 +97,7 @@ const formalReviewScene = defineScene({
   requiredContext: [
     '结构化 Oracle Brief（完整需求、当前状态、changedFiles/changedSymbols、影响面、证据与新鲜度）',
     '最终 state_head、diff_scope、实际变更文件、调用链和影响面摘要',
-    'spec、plan、progress ledger、completion matrix 与 review artifact 路径',
+    'SDD 开启时提供 spec、plan、progress ledger、completion matrix 与 review artifact 路径；关闭时提供对应的结构化会话摘要',
     'edge_coverage、truths、prohibitions、锁定决策及其逐条证据',
     '测试、typecheck、build、format、diff --check 和 real-surface 验证结果',
   ],
@@ -144,8 +144,8 @@ const solutionAnalysisScene = defineScene({
   requiredContext: [
     '结构化 Oracle Brief（objective/decisionNeeded/recommendationStatus）',
     'requirements_context、assumptions、edge_coverage、truths、prohibitions 与 D-ID',
-    'spec / intake 报告路径（需求、约束与未决问题清单的来源）',
-    '候选方案描述（或已落盘方案文档路径）；多方案时逐个列出关键差异点',
+    'SDD 开启时提供 spec / intake 报告路径；关闭时提供需求、约束与未决问题的结构化摘要',
+    '仅 SOLUTION_ANALYSIS 需要候选方案描述（或已落盘方案文档路径）；多方案时逐个列出关键差异点，BACKGROUND_RESEARCH 不要求候选方案',
     '会话内已回收的 research_brief / findings（若存在；快照未失效时增量验证，不重新侦察）',
   ],
   independence: 'reusable',
@@ -164,9 +164,9 @@ const diffReviewScene = defineScene({
     '结构化 Oracle Brief（objective/currentState/changedFiles/impact/evidenceFreshness）',
     '分级路由判据与 review_intensity 标注（docs-only 判定依据或 trivial 复杂度来源）',
     '最终 state_head、diff_scope、实际变更文件与影响面摘要',
-    'diff 产物路径或变更文件清单（落盘 artifact）',
-    'plan 路径（对照声明的 Files 范围与任务边界）',
-    '验收标准来源（spec 对应节或 plan 任务验收清单）',
+    'diff 产物路径或实际变更文件清单，并独立核验当前 diff',
+    'SDD 开启时提供 plan 路径；关闭时提供结构化计划与 Files 范围摘要',
+    '验收标准来源（spec、plan 或 SDD 关闭时的结构化会话摘要）',
   ],
   independence: 'fresh-session',
   onReject: 'return-execute',
@@ -183,9 +183,9 @@ const completionAuditScene = defineScene({
   requiredContext: [
     '结构化 Oracle Brief（objective/acceptanceCriteria/evidence/priorFindings）',
     '完成矩阵、ledger、验收覆盖、未闭合项和证据新鲜度',
-    'progress ledger 路径（任务终态与证据记录）',
-    'review 报告 / completion matrix 路径（若已生成）',
-    'spec 验收标准（逐条对照来源）',
+    'SDD 开启时提供 progress ledger 路径；关闭时提供结构化任务状态与证据摘要',
+    'review 报告 / completion matrix 路径（若已生成），否则提供结构化会话摘要',
+    '验收标准及其来源（SDD 关闭时可提供结构化会话摘要）',
     'Review 主流程完成矩阵与实际 diff 影响面复查记录',
   ],
   independence: 'fresh-session',

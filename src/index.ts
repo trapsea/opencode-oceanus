@@ -54,6 +54,8 @@ interface AgentRefreshState {
   registration?: { dispose?: () => Promise<void> };
   managedNames: Set<string>;
   configuredSettings: Map<string, Set<string>>;
+  configuredBody: Map<string, Set<string>>;
+  configuredSteps: Set<string>;
 }
 
 /**
@@ -106,6 +108,9 @@ async function applyAgentDefinitions(
         for (const key of state.configuredSettings.get(def.name) ?? []) {
           delete agent.request?.settings?.[key];
         }
+        for (const key of state.configuredBody.get(def.name) ?? []) {
+          delete agent.request?.body?.[key];
+        }
         if (def.displayName) {
           agent.name = def.displayName as unknown as typeof agent.name;
         }
@@ -125,9 +130,14 @@ async function applyAgentDefinitions(
           // 新 preset 未定义该 agent 的 model 时清除旧值，避免上一 preset 残留。
           delete agent.model;
         }
-        if (def.temperature !== undefined) {
-          agent.request.settings.temperature = def.temperature;
+        if (def.steps !== undefined) {
+          agent.steps = def.steps;
+          state.configuredSteps.add(def.name);
+        } else if (state.configuredSteps.delete(def.name)) {
+          delete agent.steps;
         }
+        agent.request.body ??= {};
+        if (def.requestBody) Object.assign(agent.request.body, def.requestBody);
         if (def.options) Object.assign(agent.request.settings, def.options);
         if (def.permission !== undefined) {
           // merge 语义说明见 mergeAgentPermissions 文档注释。
@@ -137,8 +147,8 @@ async function applyAgentDefinitions(
           ) as typeof agent.permissions;
         }
         const settings = new Set(Object.keys(def.options ?? {}));
-        if (def.temperature !== undefined) settings.add('temperature');
         state.configuredSettings.set(def.name, settings);
+        state.configuredBody.set(def.name, new Set(Object.keys(def.requestBody ?? {})));
       });
     }
     draft.default('oceanus');
@@ -199,6 +209,8 @@ export async function runSetup(
   const agentRefreshState: AgentRefreshState = {
     managedNames: new Set(),
     configuredSettings: new Map(),
+    configuredBody: new Map(),
+    configuredSteps: new Set(),
   };
 
   // 1) 共享 CBM 依赖：cacheRoot = 显式 cacheDir ?? 默认；供 provision/MCP/CLI/UI 复用。

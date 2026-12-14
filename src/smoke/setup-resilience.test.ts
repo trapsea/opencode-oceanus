@@ -5,6 +5,7 @@ import { runSetup } from '../index';
 function host(overrides: Record<string, unknown> = {}) {
   const calls: string[] = [];
   const registeredSkills: Array<Record<string, unknown>> = [];
+  const registeredAgents: Record<string, any> = {};
   // 陷阱记录：SessionDomain 无 sessionID/id 属性；setup 读取即违约。
   const sessionIdentityReads: string[] = [];
   const getCalls: Array<{ sessionID: string }> = [];
@@ -18,7 +19,11 @@ function host(overrides: Record<string, unknown> = {}) {
         get: () => undefined,
         remove: () => {},
         set: () => {},
-        update: (_name: string, fn: (value: any) => void) => fn({ request: { settings: {} } }),
+        update: (agentName: string, fn: (value: any) => void) => {
+          const agent = { request: { settings: {}, body: {} } };
+          fn(agent);
+          if (name === 'agent') registeredAgents[agentName] = agent;
+        },
         default: () => {},
       });
       return { dispose: async () => { calls.push(`${name}.dispose`); } };
@@ -28,6 +33,7 @@ function host(overrides: Record<string, unknown> = {}) {
   return {
     calls,
     registeredSkills,
+    registeredAgents,
     sessionIdentityReads,
     getCalls,
     agent: domain('agent'),
@@ -62,6 +68,17 @@ const cbm = (logger?: (message: string, meta?: Record<string, unknown>) => void)
 });
 
 describe('setup 入口阶段化韧性（RED）', () => {
+  test('agent 采样值写入 V2 request.body，steps 写入顶层', async () => {
+    const ctx = host();
+    await runSetup(ctx, {
+      loadConfig: () => ({ ...config(), agents: { oracle: { steps: 23, request: { body: { temperature: 0 } } } } }),
+      cbm: cbm(),
+    });
+    expect(ctx.registeredAgents.oracle.steps).toBe(23);
+    expect(ctx.registeredAgents.oracle.request.body).toEqual({ temperature: 0 });
+    expect(ctx.registeredAgents.oracle.request.settings.temperature).toBeUndefined();
+    expect(ctx.registeredAgents.explorer.steps).toBeUndefined();
+  });
   test('skill 注册使用 OpenCode 2.0.5 要求的 path 字段', async () => {
     const ctx = host();
     await runSetup(ctx, { loadConfig: config, cbm: cbm() });

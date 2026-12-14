@@ -65,7 +65,13 @@ export const AgentOverrideConfigSchema = z
           .min(1),
       ])
       .optional(),
-    temperature: z.number().min(0).max(2).optional(),
+    steps: z.number().int().positive().optional(),
+    request: z.object({
+      body: z.object({
+        temperature: z.number().min(0).max(2).optional(),
+        top_p: z.never().optional(),
+      }).catchall(z.unknown()).optional(),
+    }).strict().optional(),
     variant: z.string().optional().catch(undefined),
     skills: z.array(z.string()).optional(),
     mcps: z.array(z.string()).optional(),
