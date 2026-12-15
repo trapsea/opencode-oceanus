@@ -8,10 +8,9 @@
 六阶段工作流（Intake → discuss → Plan → Execute → Review → Finish）由 Agent/Skill 的
 prompt 契约驱动：Agent 负责编排与委派，Skill 规定阶段边界；工具和 Hook 只提供运行时
 能力，不是阶段 supervisor。执行配置（SDD/TDD/Review 循环执行）由
-Intake 前置的执行配置批问确认——一次 question 批量问三至四项（前端 UI/交互实现任务
-追加第四项 browser_verify），**全部默认推荐关闭**
-（选项说明中可提示何种规模值得开启）；仅实现类任务批问，调研/查询/方案设计等非实现
-类任务跳过批问并按默认关闭记录（\`not_asked: non-implementation\`），漏答回落默认关闭
+Intake 前置的一次 question 单选执行预设确认：默认精简（推荐；全关）、质量增强（SDD/TDD/Review 循环执行开，前端且有能力时 browser_verify 开）、自定义（仅此时再展开逐项确认，前端任务包含 browser_verify），**默认推荐全部关闭**
+（选项说明中列出确切开关）；仅实现类任务批问，调研/查询/方案设计等非实现
+类任务跳过批问并按默认关闭记录（\`not_asked: non-implementation\`），漏答回落默认精简
 并记录、不补问；方案方向由方案总批准单问覆盖。Oracle 仅在复杂架构或高风险业务场景按需咨询，
 并对落盘 spec/plan 提供 advisory。Review 发现 BLOCKER 后按「Review 循环执行」开关分流：
 开启时自动修复并重新 Review（最多 3 轮复审闭环，通过才进入 Finish）；关闭（默认）时

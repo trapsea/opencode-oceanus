@@ -158,7 +158,7 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
   });
 
   test('执行配置批问归属 Intake，discuss 只消费配置并执行方案批准', () => {
-    expect(intakeContent).toContain('执行配置批问（一问三至四项');
+    expect(intakeContent).toContain('执行配置批问（一次单选预设');
     expect(intakeContent).toContain('execution_config');
     expect(intakeContent).not.toContain('Oracle 审查');
     expect(intakeContent).toContain('SDD');
@@ -176,6 +176,9 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
 
   test('批问默认全关，且非实现类任务跳过批问', () => {
     expect(intakeContent).toContain('默认推荐均关闭');
+    expect(intakeContent).toContain('默认精简（推荐');
+    expect(intakeContent).toContain('质量增强');
+    expect(intakeContent).toContain('选“自定义”才展开逐项确认');
     expect(intakeContent).toContain('非实现类，**跳过批问**');
     expect(intakeContent).toContain('not_asked: non-implementation');
     expect(intakeContent).not.toContain('每阶段结束停顿汇报');
@@ -208,13 +211,28 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
 
   test('Sisyphus 先做 impact_estimate 且处理缺失覆盖不足', () => {
     expect(content).toContain('impact_estimate');
-    expect(content).toContain('影响面使用 code-intelligence 或 grep/read 自查');
+    expect(content).toContain('影响面必须先用 Intake 检索绑定与 code-intelligence 的索引工具实际查询');
     expect(content).toContain('计划自查');
   });
 
   test('Plan 变化按需求与验收变化重新规划', () => {
     expect(content).toMatch(/需求或验收标准变化/);
     expect(content).toMatch(/重新确认并修订 spec\/plan/);
+  });
+
+  test('Intake/Discuss 强制发现并询问用户歧义，不得自主决定', () => {
+    expect(intakeContent).toContain('结构化歧义扫描（必须）');
+    expect(intakeContent).toContain('ambiguities[]');
+    expect(intakeContent).toContain('不得按推荐项、默认值或假设自行决定');
+    expect(intakeContent).toContain('结构化假设（不得替代用户决策）');
+    expect(intakeContent).toContain('必须立即转为 `question` 或 `hard_blockers`');
+    expect(discussContent).toContain('生成灰区与歧义扫描');
+    expect(discussContent).toContain('ambiguity_scan[]');
+    expect(discussContent).toContain('resolved_by_fact');
+    expect(discussContent).toContain('needs_user');
+    expect(discussContent).toContain('不得对范围、验收、优先级、权限或不可逆操作提供模糊的“由你决定”');
+    expect(discussContent).toContain('不得以 assumption 默认决定');
+    expect(discussContent).toContain('不得默认按推荐方案推进');
   });
 
   test('Plan 全局约束从 spec 章节双向锚定', () => {

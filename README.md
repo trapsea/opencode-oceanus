@@ -71,7 +71,7 @@ Oracle 承担两类职责（均为 prompt/skill 层约定）：
 
 `code-intelligence` 在代码调研前查看当前会话的 MCP 和技能目录，按任务选用已有的只读能力，例如 [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp)、[GitNexus](https://github.com/abhigyanpatwari/GitNexus) 或 [Graphify](https://github.com/Graphify-Labs/graphify)。具体用法以用户安装版本的工具描述与配套技能为准，不需要同时安装，也没有固定优先级。
 
-默认不下载、注册或预热 CBM。代码任务在 Intake 初始化所选工具的索引，Review 前对同一工作区重新索引；多个候选时询问用户选择，工具不支持或失败时记录并降级。Plan 仍预估影响面，Review 仍根据实际差异核对源码，Finish 只汇总。没有可用工具、项目不匹配或索引过期时使用 `grep/glob/read`。这是技能层的选择规则，不是后台探测器或第三方工具的权限沙箱。
+默认不下载、注册或预热 CBM。代码任务在 Intake 初始化所选工具的索引并立即验证查询，记录检索绑定随阶段和子代理传递；Plan、Execute、Review 的结构检索必须实际调用绑定的索引工具，Review 前对同一工作区重新索引并查询；多个候选时询问用户选择，工具不支持或失败时记录并降级。Plan 仍预估影响面，Review 仍根据实际差异核对源码，Finish 只汇总。没有可用工具、项目不匹配或索引过期时使用 `grep/glob/read`。这是技能层的选择规则，不是后台探测器或第三方工具的权限沙箱。
 
 ## 安装
 
@@ -195,9 +195,9 @@ agent 未配置专用模型时显示“跟随会话”；如果模型包含 vari
 | `code-intelligence` | 发现已有代码检索能力，转到对应 MCP 或技能，核验项目和证据 |
 | `browser` | 浏览器操作与验收统一入口，按任务目标、权限和工具能力选择执行方式 |
 | `agent-browser` | CLI 专用的探测、安装确认、隔离会话和命令手册 |
-| `oceanus-discuss` | 读取 Intake 已确认的执行配置、研究优先澄清需求、提出 2-3 个真实可行候选方案（Trivial 也至少列出被考虑但不推荐的替代方案）、再以方案总批准单问完成方向批准；SDD 开启时保存设计 spec 到 `.oceanus/spec/` |
+| `oceanus-discuss` | 读取 Intake 已确认的执行配置与歧义扫描，研究优先澄清需求（不得以推荐项、假设或自由裁量替代用户决策）、提出 2-3 个真实可行候选方案（Trivial 也至少列出被考虑但不推荐的替代方案）、再以方案总批准单问完成方向批准；SDD 开启时保存设计 spec 到 `.oceanus/spec/` |
 | `oceanus-plan` | 映射文件、按规模适配任务、保存实现计划到 `.oceanus/plan/`、依据 spec 自查影响面，并消费 Intake 的 SDD/TDD/Review 循环执行决策（不重复提问） |
-| `oceanus-intake` | 由 Sisyphus 直接完成背景、最小需求 intake、代码项目技术环境调研（优先说明文档，按需读构建配置确定框架/运行时/验证命令）、任务分类、SDD/TDD/Review 循环执行三项加前端任务第四项 browser_verify 的执行配置批问（含 frontend_scope 前端范围判定）与先于代码调研的 检索能力预检 |
+| `oceanus-intake` | 由 Sisyphus 直接完成背景、最小需求 intake、代码项目技术环境调研（优先说明文档，按需读构建配置确定框架/运行时/验证命令）、任务分类、执行配置单选预设（默认精简/质量增强/自定义，含 frontend_scope 前端范围判定）、结构化歧义扫描与先于代码调研的检索能力预检；用户未决歧义必须提问，不得自主决定 |
 | `oceanus-execute` | 按计划实现；默认主 agent 执行，只有三条件同时满足时才并行 fixer，并同步 todo 状态 |
 | `oceanus-review` | Execute 后的正式分级审查：Sisyphus 收集证据并运行基础验证，以完整 Oracle Brief 委派 @oracle（docs-only 轻量 / trivial 维度映射 / 其余全量），核验结论并处置 BLOCKER |
 | `oceanus-finish` | 只读收口：按 Review（accepted）/ Completion Matrix（green）/ ledger（complete）/ evidence（fresh）四条同时满足判定交付；不测试、不构建、不调用代码检索工具、不委派、不修改文件 |

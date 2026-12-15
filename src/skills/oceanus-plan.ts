@@ -51,7 +51,7 @@ description: 第 3 阶段 — 计划：读取已批准 spec，映射文件结构
    - 依赖顺序无环且满足前置条件。
    - Files 范围在所有权内且无冲突。
    - 每个任务有可测试成功标准和验证证据。
-   - 影响面使用 code-intelligence 或 grep/read 自查，记录受影响符号与差异到 impact_estimate，供 Review 复查；工具不可用时标注不确定性。
+   - 影响面必须先用 Intake 检索绑定与 code-intelligence 的索引工具实际查询变更符号、调用关系或影响面，再以 grep/read 核验源码，并记录查询结果、受影响符号与差异到 impact_estimate，供 Review 复查；只有索引工具不可用或查询失败时才降级 grep/read 并标注不确定性。
    - **关键字段 schema 门禁**：校验 requirements_context、assumptions、edge_coverage、truths、prohibitions、D-ID 和每条任务的 acceptance/validation。缺失关键字段、非法状态、无证据假设或发现缺少所需属性时均不放行；非关键扩展字段可记录 WARNING。
    - **独立 Oracle advisory**：Standard 仅在存在架构取舍、复杂影响面或高代价错误风险时调用 Oracle analysis；Architecture 默认评估是否需要调用。调用时必须提供完整 Oracle Brief，并要求其只返回结构化发现（维度、严重程度、所需属性、描述、证据、修复建议），不返回放行结论。主执行者必须逐条核实并保留最终门禁责任。
    - **三轮修订闭环**：发现 BLOCKER/WARNING 后最多执行三轮“核实 → 修订 → 复查”；第三轮仍未解决时停止自动推进，使用 question 请求用户决定补任务、拆分计划或延期。
@@ -196,7 +196,7 @@ Standard 与 Architecture 计划应提供给 Oracle analysis：已批准的 requ
 - [ ] 自审六项完成：四源覆盖审计 / 削减语扫描 / 占位符 / 类型一致 / 行号时效 / 修复闭环
 - [ ] ledger 或会话内 todo 已初始化
 - [ ] 计划已保存（SDD 开启时）
-- [ ] impact_estimate 已用 code-intelligence 或 grep/read 自查并记录
+- [ ] impact_estimate 已用检索绑定的索引工具实际查询、复对源码并记录
 - [ ] TDD 步骤模式与 Intake 执行配置一致
 - [ ] 当前目录执行约束沿用：不加 commit 步骤，worker 禁 git 操作
 

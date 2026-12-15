@@ -74,6 +74,7 @@ describe('setup 入口阶段化韧性（RED）', () => {
       expect(skill.path).toMatch(/^\/builtin\/opencode-oceanus\/.*\/SKILL\.md$/);
       expect(skill).not.toHaveProperty('location');
     }
+    expect(ctx.registeredSkills.find((s: any) => s.name === 'code-intelligence')?.autoinvoke).toBe(true);
   });
 
   test('浏览器开关按实例注入，禁用后不污染默认技能', async () => {

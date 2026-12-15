@@ -139,6 +139,7 @@ async function main() {
   if (routes.length !== 1 || !routes[0].content.includes('配套技能')) {
     failures.push('通用代码检索技能未唯一注册或缺少配套技能路由');
   }
+  if (routes[0]?.autoinvoke !== true) failures.push('code-intelligence 未对模型可见（autoinvoke 必须为 true）');
   for (const name of SKILL_NAMES) {
     const matches = registeredSkills.filter((s) => s?.name === name);
 

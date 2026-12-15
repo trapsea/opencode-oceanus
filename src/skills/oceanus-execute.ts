@@ -38,8 +38,8 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 非实现类任务不使用代码证据等级、不记录代码 diff 行数；以来源、交付内容和可复核的验证步骤记录证据。来源或验收证据缺失时保持未完成，不能仅凭标记不适用放行。
 ## 步骤
 1. **加载计划与 ledger** — SDD 开启时从 \`.oceanus/plan/\` 与 \`.oceanus/progress/<plan-name>.md\` 加载；SDD 关闭时使用会话内计划与 todo。若本轮由 Review 回退，先读取 Review 输出的完整 **BLOCKER 清单**，将每项登记为待执行任务并核对其文件、依赖、验证命令和验收标准；不得遗漏、拆散后等待用户续接或只处理第一项。按计划顺序执行：依赖必须为 \`completed\` 且验证通过、产物及前置条件可用；依赖为 \`failed\` 或 \`blocked\` 时阻塞下游并记录原因与恢复动作，不得仅凭终态推进。
-2. **主 agent 直接实现** — 按 plan 任务顺序逐个由主 agent 自己实现：读代码、编辑、运行测试、修复。动手前检查上下文缺口：缺口 → 委派 @explorer 补侦察（调研简报：附检索范围与返回格式），拿到浓缩事实再动手，禁止自己全量扫库重建认知。只读调研（@explorer/@librarian/@oracle 场景/@observer）相互独立时可在同一轮并行派发，不占用写入面、不参与文件所有权计算。遇到故障时先完成 oceanus-debugging 的四阶段，不得先写猜测式补丁。
-3. **高风险与大输入处理** — 高风险公共符号、接口或配置契约修改前 → 按 code-intelligence 定位符号并核对调用链和影响面，或委派 @oracle(consult) 咨询。网页/外部文档 → @librarian，图像/PDF → @observer，预期超过 ~2000 行的命令输出 → shell 管道截断或委派 @explorer。**Code Mode 调用纪律**：${CODEMODE_CALLING_PROTOCOL}
+2. **主 agent 直接实现** — 按 plan 任务顺序逐个由主 agent 自己实现：读代码、编辑、运行测试、修复。动手前检查上下文缺口：对要改动的代码结构，先从 Intake 检索绑定实际调用索引工具查询符号、调用方和影响面，再读取源码与修改；缺口 → 委派 @explorer 补侦察（调研简报：附检索绑定、实际调用方式、检索范围与返回格式），拿到浓缩事实再动手，禁止自己全量扫库重建认知。只读调研（@explorer/@librarian/@oracle 场景/@observer）相互独立时可在同一轮并行派发，不占用写入面、不参与文件所有权计算。遇到故障时先完成 oceanus-debugging 的四阶段，不得先写猜测式补丁。
+3. **高风险与大输入处理** — 高风险公共符号、接口或配置契约修改前 → 按 code-intelligence 与 Intake 检索绑定实际调用索引工具查询符号、调用链和影响面（不得只建索引不查询），或委派 @oracle(consult) 咨询。网页/外部文档 → @librarian，图像/PDF → @observer，预期超过 ~2000 行的命令输出 → shell 管道截断或委派 @explorer。**Code Mode 调用纪律**：${CODEMODE_CALLING_PROTOCOL}
 4. **任务开工前更新（SDD 模式）** — SDD 开启时，任务开工前把该任务 ledger 行从 \`pending\` 更新为 \`in_progress\`（含执行者与时间戳），ledger 由主 agent 串行写入。SDD 关闭时用 \`todowrite\` 同步 todo 即可，不写文件。绝不要因为更新 progress-ledger 而中断或推迟当前任务。
 5. **每个任务完成即验证并更新** — 任一任务完成后，立即运行或核验其声明的验证（typecheck/test/适用时真实表面验证；browser_verify 开启的前端任务，真实表面验证含选定工具的 渲染截图/交互断言，见「浏览器验证」节），然后记录 \`completed\`/\`failed\`/\`blocked\`（SDD 模式写入 ledger 行，含证据、时间戳、备注；非 SDD 更新 todo）。同时记录该任务**实际实现代码 diff 行数**（git diff --stat 或等价方式，测试代码不计入），与 plan 预估行数一并写入备注，供 review 对比。
 6. **执行委派Fixer（唯一并行执行例外）** — 仅当「文件集完全不相交 + 改动机械同构 + 任务数 ≥3」三条件同时满足时，才把该批量任务拆给多个 @fixer 并行：在同一轮发起多个独立的 \`subagent({ agent, description, prompt, background: true })\` 调用（每个任务的 description 中都要有 lane marker），依赖任务等待其终态结果，返回后由主 agent 核验其声明的验证再记终态。三条件任一不满足时不得拆分，一律主 agent 自己实现。
@@ -132,7 +132,7 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 ## 检查清单
 - [ ] 已按计划顺序执行：依赖 completed、验证通过且产物和前置条件可用；失败或阻塞已传播
 - [ ] 每个任务由主 agent 直接实现（读代码、编辑、测试）；上下文缺口已委派 @explorer 补侦察，而非自行全量扫库
-- [ ] 高风险修改前已定位符号并追踪调用链/影响面或咨询 @oracle(consult)；大输入已隔离
+- [ ] 高风险修改前已用检索绑定的索引工具实际查询并核对调用链/影响面，或咨询 @oracle(consult)；大输入已隔离
 - [ ] Fixer拆分仅在「文件集完全不相交 + 改动机械同构 + 任务数 ≥3」三条件同时满足时发生，且每个 @fixer 任务使用不同 lane marker、依赖任务已等待终态结果
 - [ ] 已核验并整合全部结果、解决冲突
 - [ ] SDD 模式：ledger 在任务开工前与每任务终态后更新；非 SDD：todo 与任务状态一致
@@ -151,7 +151,7 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 - **修复循环上限统一 3 轮**：单个任务的失败修复/重派遣最多 3 轮；第 3 轮仍失败则标记 blocked 并停止自动重试，按 3 轮中断上报模板用 \`question\` 上报。
 - **探索性尝试循环上限**：同一目标的探索性尝试（环境/实例启动、隔离环境搭建、绕行 workaround、探测性命令）连续失败达 3 次必须停止换路：回到 plan 重估前提，或按 3 轮中断上报模板上报（模板须含推荐项及理由）；不得无限换姿势重试。
 - 仅当写入范围不冲突时，才允许并行后台任务；并行 workers 不得写入共享 progress ledger，主 agent 串行更新 ledger，避免任务记录相互覆盖。
-- **检索边界**：普通机械修改不强制查询；高风险改动先核对影响面，修改后由 Review 复查。
+- **检索边界**：普通机械修改不强制查询，可用 grep/read 核验；高风险改动必须先调用绑定的索引工具核对影响面，不得只触发索引；索引不可用时才降级 grep/read 并说明原因，修改后由 Review 复查。
 - Fixer workers 不得运行 \`git add\`/\`commit\`/\`reset\`、分支或隔离工作区操作，也不得编辑其声明的 \`Files\` 之外的文件。
 - 遵循上面的 TDD × 证据等级组合矩阵；仅 strict 档要求真实表面证据，不得将关闭 TDD 的任务要求为 RED。
 - Plan-Change 后：需求或验收标准变化回 discuss/Plan；结构性变更回 Plan 自查。按需 Oracle 建议始终不阻断执行。

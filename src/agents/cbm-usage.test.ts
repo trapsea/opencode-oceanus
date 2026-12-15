@@ -102,7 +102,8 @@ describe('代码检索 静态提示词契约', () => {
       '配套技能', '权限', '当前工作区', '索引过期', '权限不足',
       '不安装', '空结果', 'grep/glob/read', '实际使用',
       '多个候选时由主 Agent 用 question 询问用户', '恰有一个候选',
-      '初始化', 'Review 在影响面查询前', '每阶段至多触发一次', '进行中只查状态']) {
+      '初始化', 'Review 在影响面查询前', '每阶段至多触发一次', '进行中只查状态',
+      '检索绑定', '实际查询', '索引只是准备', '不得跳过它直接以 grep/glob/read 完成结构检索']) {
       expect(route).toContain(term);
     }
     expect(route).not.toMatch(/cbm_|index_repository|trace_path|npx /);
@@ -110,6 +111,23 @@ describe('代码检索 静态提示词契约', () => {
       expect(phase.content).not.toMatch(/cbm_|codebase-memory-mcp|GitNexus|Graphify/i);
       if (phase.name !== 'oceanus-finish') expect(phase.content).toContain('code-intelligence');
     }
+  });
+
+  test('code-intelligence 默认对模型可见，并要求各阶段实际查询', () => {
+    const route = OCEANUS_SKILLS.find(s => s.name === 'code-intelligence')!;
+    expect(route.autoinvoke).toBe(true);
+    for (const [name, content] of [
+      ['intake', OCEANUS_INTAKE_SKILL.content],
+      ['plan', OCEANUS_SKILLS.find(s => s.name === 'oceanus-plan')!.content],
+      ['execute', OCEANUS_SKILLS.find(s => s.name === 'oceanus-execute')!.content],
+      ['review', OCEANUS_REVIEW_SKILL.content],
+    ]) {
+      expect(content, name).toContain('实际');
+      expect(content, name).toMatch(/索引|检索绑定/);
+    }
+    expect(OCEANUS_INTAKE_SKILL.content).toContain('索引就绪后立即调用所选工具的查询能力');
+    expect(OCEANUS_SKILLS.find(s => s.name === 'oceanus-plan')!.content).toContain('索引工具实际查询');
+    expect(OCEANUS_REVIEW_SKILL.content).toContain('不能只重建索引不查询');
   });
 
   test('agent 路由描述常驻于 Oceanus/Sisyphus prompt，不依赖调度 Skill', () => {
@@ -190,7 +208,7 @@ describe('方案 B 反重复契约：工具选择规则单一来源', () => {
     for (const rules of [WRITABLE_FILE_OPERATIONS_RULES, READONLY_FILE_OPERATIONS_RULES]) {
       expect(rules).not.toContain('常规代码工作优先使用专用文件工具');
       expect(rules).not.toContain('代码库检查优先使用专用文件工具');
-      expect(rules).toContain('符号与调用链检索按下方工具选择矩阵选择已有能力');
+      expect(rules).toContain('符号、调用链与影响面检索按下方工具选择矩阵先用绑定的索引工具实际查询');
       expect(rules).toContain('找函数/类/接口/方法的定义或位置');
       expect(rules).toContain('谁调用 X');
       expect(rules).toContain('文本 → grep');
@@ -202,7 +220,7 @@ describe('方案 B 反重复契约：工具选择规则单一来源', () => {
     const explorer = createExplorerAgent().system!;
     expect(explorer).not.toContain('**文本/正则模式**');
     expect(explorer).toContain('工具选择矩阵');
-    expect(explorer).toContain('先走矩阵的符号定位');
+    expect(explorer).toContain('先使用父任务传入的检索绑定实际调用索引工具');
   });
 
 });
