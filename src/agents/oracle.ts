@@ -1,5 +1,4 @@
 import { READONLY_FILE_OPERATIONS_RULES } from '../config/constants';
-import { cbmSection } from '../cbm/registry';
 import { REVIEW_SCENES } from '../review/scenes';
 import { withMarkdownResultContract, type AgentDefinition, type ModelRef } from './oceanus';
 
@@ -75,7 +74,7 @@ ${buildSceneDirectives()}
 
 ${READONLY_FILE_OPERATIONS_RULES}
 
-${cbmSection('oracle')}
+独立核验调用方、实际差异与证据，不以图谱代替源码。
 `;
 
 export function createOracleAgent(

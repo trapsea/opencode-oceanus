@@ -5,9 +5,9 @@ import {
 } from 'node:child_process';
 
 /**
- * codebase-memory-mcp（CBM）跨运行时（Bun / Node）进程 spawn 抽象。
+ * 跨运行时（Bun / Node）进程 spawn 抽象。
  *
- * CBM-03：CLI 执行器只接受**参数数组**，`shell: false` 显式禁用 shell 解析，
+ * 进程执行器只接受**参数数组**，`shell: false` 显式禁用 shell 解析，
  * 避免 `$(...)` / 反引号 / 管道 / glob 等被当作命令执行。接口刻意精简，
  * 方便在测试中注入 fake spawn。
  */

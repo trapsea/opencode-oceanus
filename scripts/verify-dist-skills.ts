@@ -23,7 +23,7 @@ const SKILL_ANCHORS: Record<
        /最小需求|minimum_requirements/,
        /SDD|TDD|连续执行/,
       /分类任务|代码任务|非代码任务/,
-      /(cbm_index.*初始化|首次.*cbm_index)/,
+      /先加载 code-intelligence/,
       /Fail-open|fail-open/,
     ],
     mustNot: [/技术方案.*(选择|决策)/, /@metis/, /@momus/],
@@ -31,7 +31,7 @@ const SKILL_ANCHORS: Record<
   'oceanus-discuss': {
     must: [
        /回收后台调研/,
-       /CBM 检索顺序|cbm_search_graph|cbm_trace/,
+       /code-intelligence/,
       /全量索引|不.*(索引|触发)/,
     ],
     mustNot: [/cbm_index/, /autoIndex[\s\S]{0,80}cbm_status/],
@@ -42,22 +42,22 @@ const SKILL_ANCHORS: Record<
   },
   'oceanus-execute': {
     must: [
-      /高风险[\s\S]{0,100}(cbm_trace|cbm_query)[\s\S]{0,100}(影响|impact)/,
+      /高风险[\s\S]{0,100}code-intelligence[\s\S]{0,100}(影响|impact)/,
       /普通机械修改[\s\S]{0,60}(不强制|无需|可选)/,
     ],
     mustNot: [],
   },
   'oceanus-review': {
     must: [
-      /Review\s+开始[\s\S]{0,160}[`']?cbm_index[`']?/i,
+      /code-intelligence.*重建或更新索引/i,
       /变更入口[\s\S]{0,80}独立验证/,
-      /CBM 不可用[\s\S]{0,80}(降级|degrade)/,
+      /工具不可用[\s\S]{0,80}(降级|degrade)/,
       /同一任务因 BLOCKER 修复进入复审时复用该任务/,
     ],
     mustNot: [],
   },
   'oceanus-finish': {
-    must: [/只读.*Review.*报告/, /不测试|不构建/, /不调用 CBM/, /不委派.*subagent/, /不修改文件/, /Oracle advisory|不测试|不构建/],
+    must: [/只读.*Review.*报告/, /不测试|不构建/, /不调用代码检索工具/, /不委派.*subagent/, /不修改文件/, /Oracle advisory|不测试|不构建/],
     mustNot: [],
   },
 };
@@ -133,21 +133,12 @@ async function main() {
   const { ctx, registeredSkills, registeredAgents } = createFakeCtx();
   const failures: string[] = [];
 
-  await runSetup(ctx, {
-    // 短路后台安装 / MCP / 网络，避免默认 autoIndex=true 触发真实实现。
-    loadConfig: () => ({ codebaseMemory: { enabled: false } }),
-    cbm: {
-      createIndexer: () => ({
-        ensureIndexed: async () => ({ kind: 'indexed' }),
-        isIndexed: () => true,
-        isIndexing: () => false,
-        getLastOutcome: () => undefined,
-        reset: () => {},
-      }),
-      logger: () => {},
-    },
-  });
+  await runSetup(ctx, { loadConfig: () => ({}) });
 
+  const routes = registeredSkills.filter(s => s.name === 'code-intelligence');
+  if (routes.length !== 1 || !routes[0].content.includes('配套技能')) {
+    failures.push('通用代码检索技能未唯一注册或缺少配套技能路由');
+  }
   for (const name of SKILL_NAMES) {
     const matches = registeredSkills.filter((s) => s?.name === name);
 
@@ -210,7 +201,7 @@ async function main() {
   for (const name of SKILL_NAMES) {
     if (categories.get(name) !== 'phase') failures.push(`[${name}] category 必须为 phase`);
   }
-  for (const name of ['oceanus-debugging', 'browser', 'agent-browser']) {
+  for (const name of ['code-intelligence', 'oceanus-debugging', 'browser', 'agent-browser']) {
     if (categories.get(name) !== 'support') failures.push(`[${name}] category 必须为 support`);
   }
   const prompt = String(registeredAgents.get('sisyphus')?.system ?? '');

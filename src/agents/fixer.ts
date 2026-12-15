@@ -1,5 +1,4 @@
 import { WRITABLE_FILE_OPERATIONS_RULES, WRITER_TOOL_PERMISSION } from '../config/constants';
-import { cbmSection } from '../cbm/registry';
 import { withMarkdownResultContract, type AgentDefinition, type ModelRef } from './oceanus';
 
 /** 写入工具指引：宿主原生 edit/write/apply_patch + ast_grep_replace（预览保护）。 */
@@ -41,7 +40,7 @@ ${writeGuard}
 - 只运行 Orchestrator 指定的验证，不要擅自自动扩大范围。
 - 准确报告验证结果和跳过项。
 
-${cbmSection('fixer')}
+修改公共契约前核对调用方；普通机械修改不强制结构化检索。
 
 **输出格式**：
 - “摘要”写已实现内容的简要摘要。

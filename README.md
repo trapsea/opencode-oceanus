@@ -2,7 +2,7 @@
 
 opencode-oceanus 是面向 OpenCode **v2（2.0 正式版）** 的 AI 编码编排插件。它将 Oceanus 编排器、Sisyphus 六阶段工作流和一组职责清晰的专家 agent 集成到 OpenCode 中，帮助开发者把复杂任务拆解为可研究、可计划、可执行、可审查的工程流程。
 
-Oceanus 不只是增加一个聊天 Agent：它提供从代码侦察、外部资料研究、方案分析，到视觉设计、批量机械修改和最终 Review 的协作分工，并配套 AST 工具、剪贴板图片处理、CBM 代码知识库、运行时保护 Hook、模型 preset 和 TUI sidebar。插件默认强调最小权限、只读调研与 fail-open 降级，让 AI 编码更适合真实项目协作。
+Oceanus 不只是增加一个聊天 Agent：它提供从代码侦察、外部资料研究、方案分析，到视觉设计、批量机械修改和最终 Review 的协作分工，并配套 AST 工具、剪贴板图片处理、可选代码检索、运行时保护 Hook、模型 preset 和 TUI sidebar。插件默认强调最小权限、只读调研与 fail-open 降级，让 AI 编码更适合真实项目协作。
 
 > **适合谁**：希望在 OpenCode 中获得结构化任务编排、专家分工和工程安全保护的个人开发者与团队。
 
@@ -63,13 +63,15 @@ Oracle 承担两类职责（均为 prompt/skill 层约定）：
 
 ### 默认只读权限
 
-`explorer`、`librarian`、`oracle`、`observer` 在无显式 `agents.<name>.permission` 时，集中应用默认只读 v2 permission：allow `read`/`glob`/`grep`/`list`/`lsp`/`codesearch`/`webfetch`/`websearch`/`ast_grep_search` 与查询型 `cbm_*` 工具；`bash`（宿主 shell 工具的权限键，与实际运行 bash/PowerShell/cmd 无关；另保留 `shell` 键兼容双写）为对象形式规则——默认放行检查类命令，按模式拒绝跨 shell 写动词（POSIX `rm`/`mv`/`cp`、cmd `del`/`move`/`copy`、PowerShell `Remove-Item`/`Set-Content`/`Out-File` 等）、git 写操作、包管理器安装与各 shell 重定向写模式；deny `edit`/`write`/`apply_patch`/`ast_grep_replace`/`task`/`subagent`/`todowrite`/`clipboard_image`/`cbm_index`/`oceanus_config_generate`。显式 `agents.<name>.permission` 始终覆盖该默认值。
+`explorer`、`librarian`、`oracle`、`observer` 在无显式 `agents.<name>.permission` 时，集中应用默认只读 v2 permission：allow `read`/`glob`/`grep`/`list`/`lsp`/`codesearch`/`webfetch`/`websearch`/`ast_grep_search` ；`bash`（宿主 shell 工具的权限键，与实际运行 bash/PowerShell/cmd 无关；另保留 `shell` 键兼容双写）为对象形式规则——默认放行检查类命令，按模式拒绝跨 shell 写动词（POSIX `rm`/`mv`/`cp`、cmd `del`/`move`/`copy`、PowerShell `Remove-Item`/`Set-Content`/`Out-File` 等）、git 写操作、包管理器安装与各 shell 重定向写模式；deny `edit`/`write`/`apply_patch`/`ast_grep_replace`/`task`/`subagent`/`todowrite`/`clipboard_image`/`oceanus_config_generate`。显式 `agents.<name>.permission` 始终覆盖该默认值。
 
 `prometheus` 的受限权限由该只读表 spread 派生，差异仅两键：`question: allow`（主 agent 直接面对用户）、`skill: deny`（规划流程内联于 system prompt）；`task`/`subagent` 沿用只读表整体 deny（宿主 task 工具按裸 agent 名评估权限，前缀式资源级白名单永不匹配，已实测移除）。注意：显式 `agents.prometheus.permission` 会**整体替换**该表（非合并），调整请提供完整表。
 
-### CBM 调度约定
+### 代码检索与工具选择
 
-CBM 沿六阶段工作流形成三阶段主线。**Intake 首次初始化**：在任何代码调研开始之前基于请求预判代码相关性并立即触发首次 `cbm_index`（唯一索引入口，项目名自动取 workspace 目录名；预判非代码不触发），正式分类后修正偏差（漏判补触发、误判记录不回滚），失败、超时或 in-progress 均 fail-open 并记录；同会话重复触发由运行时拦截（hook guard + 工具级冷却）；discuss/Plan 不重复首次初始化。**Plan 自查**：Plan 根据 spec 自查修改文件、公共符号、依赖和验证方式；复杂架构或高风险业务仍有关键未知时，Sisyphus 可按需咨询 Oracle advisory。**Review 影响面复查**：按最终 diff 需要时用 `cbm_index` 刷新，再用 direct `trace_path`/`detect_changes` 排查并记录证据（wrapper 兜底）；CBM 不可用时记录 `cbm: stale`、降级工具、覆盖范围和残余风险。查询型工具可由需要的 agent 使用，finish 阶段不调用 CBM。详见 `docs/codebase-memory-mcp.md`。
+`code-intelligence` 在代码调研前查看当前会话的 MCP 和技能目录，按任务选用已有的只读能力，例如 [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp)、[GitNexus](https://github.com/abhigyanpatwari/GitNexus) 或 [Graphify](https://github.com/Graphify-Labs/graphify)。具体用法以用户安装版本的工具描述与配套技能为准，不需要同时安装，也没有固定优先级。
+
+默认不下载、注册或预热 CBM。代码任务在 Intake 初始化所选工具的索引，Review 前对同一工作区重新索引；多个候选时询问用户选择，工具不支持或失败时记录并降级。Plan 仍预估影响面，Review 仍根据实际差异核对源码，Finish 只汇总。没有可用工具、项目不匹配或索引过期时使用 `grep/glob/read`。这是技能层的选择规则，不是后台探测器或第三方工具的权限沙箱。
 
 ## 安装
 
@@ -150,9 +152,8 @@ bun run build
 }
 ```
 
-同一 major 的 installer-managed 固定版本会在专用缓存中 staging 安装并校验，成功后原子替换，失败保留旧版本；更新后需要重启 OpenCode。`@latest`、`file://`/本地路径、OpenCode-managed sandbox 和 major 版本只记录提示，不会被插件强行覆盖。手工安装可使用 `opencode plugin --force opencode-oceanus@latest`。
+裸包名入口优先使用宿主更新；同一 major 的固定版本入口可通过 staging 安装到当前 OpenCode 安装根（包括 sandbox 缓存布局），成功后原子替换并同步配置，失败保留旧版本；更新后可能需要重启 OpenCode。`@latest`、`file://`/本地路径、跨 major 及 prerelease 不由该自管路径安装。手工安装可使用 `opencode plugin --force opencode-oceanus@latest`。
 
-插件 npm 版本与 CBM 二进制版本解耦。CBM 仍由内置 SHA-256 manifest 驱动的 `provision` 流程安装和升级，不信任网络返回的哈希。
 
 ### TUI sidebar 配置
 
@@ -191,14 +192,15 @@ agent 未配置专用模型时显示“跟随会话”；如果模型包含 vari
 | Agent 常驻调度协议 | agent 路由、OpenCode v2 `subagent` child session、委派边界与并行规则，内置于 Oceanus/Sisyphus system prompt |
 | `oceanus-debugging` | 根因调查、单一假设验证和三轮失败升级 |
 | `clipboard-image-observer` | 图片/PDF 路径处理、L1-L5 分级与 observer 视觉验收流程 |
+| `code-intelligence` | 发现已有代码检索能力，转到对应 MCP 或技能，核验项目和证据 |
 | `browser` | 浏览器操作与验收统一入口，按任务目标、权限和工具能力选择执行方式 |
 | `agent-browser` | CLI 专用的探测、安装确认、隔离会话和命令手册 |
 | `oceanus-discuss` | 读取 Intake 已确认的执行配置、研究优先澄清需求、提出 2-3 个真实可行候选方案（Trivial 也至少列出被考虑但不推荐的替代方案）、再以方案总批准单问完成方向批准；SDD 开启时保存设计 spec 到 `.oceanus/spec/` |
 | `oceanus-plan` | 映射文件、按规模适配任务、保存实现计划到 `.oceanus/plan/`、依据 spec 自查影响面，并消费 Intake 的 SDD/TDD/Review 循环执行决策（不重复提问） |
-| `oceanus-intake` | 由 Sisyphus 直接完成背景、最小需求 intake、代码项目技术环境调研（优先说明文档，按需读构建配置确定框架/运行时/验证命令）、任务分类、SDD/TDD/Review 循环执行三项加前端任务第四项 browser_verify 的执行配置批问（含 frontend_scope 前端范围判定）与先于代码调研的 CBM 首次初始化（预判触发 + 分类修正） |
+| `oceanus-intake` | 由 Sisyphus 直接完成背景、最小需求 intake、代码项目技术环境调研（优先说明文档，按需读构建配置确定框架/运行时/验证命令）、任务分类、SDD/TDD/Review 循环执行三项加前端任务第四项 browser_verify 的执行配置批问（含 frontend_scope 前端范围判定）与先于代码调研的 检索能力预检 |
 | `oceanus-execute` | 按计划实现；默认主 agent 执行，只有三条件同时满足时才并行 fixer，并同步 todo 状态 |
 | `oceanus-review` | Execute 后的正式分级审查：Sisyphus 收集证据并运行基础验证，以完整 Oracle Brief 委派 @oracle（docs-only 轻量 / trivial 维度映射 / 其余全量），核验结论并处置 BLOCKER |
-| `oceanus-finish` | 只读收口：按 Review（accepted）/ Completion Matrix（green）/ ledger（complete）/ evidence（fresh）四条同时满足判定交付；不测试、不构建、不调用 CBM、不委派、不修改文件 |
+| `oceanus-finish` | 只读收口：按 Review（accepted）/ Completion Matrix（green）/ ledger（complete）/ evidence（fresh）四条同时满足判定交付；不测试、不构建、不调用代码检索工具、不委派、不修改文件 |
 
 `sisyphus` agent 会按阶段自动加载对应 skill。
 
@@ -212,12 +214,12 @@ Agent 负责路由、委派和阶段推进；Skill 负责阶段契约、输入/�
 
 | 阶段 | 职责 | 产物 / 落点 |
 |------|------|-------------|
-| **Intake** | `Sisyphus 直接了解背景、完成最小需求 intake、技术环境调研（代码项目：优先说明文档，按需读构建配置）、分类任务，并在代码调研开始前预判触发 CBM 首次初始化（分类后修正偏差）；不做方案决策 | Intake 结构化摘要 |
+| **Intake** | `Sisyphus 直接了解背景、完成最小需求 intake、技术环境调研（代码项目：优先说明文档，按需读构建配置）、分类任务，并在代码调研开始前发现已有代码检索能力（分类后修正偏差）；不做方案决策 | Intake 结构化摘要 |
 | **discuss** | Sisyphus 消费 Intake 已确认的执行配置，负责研究、澄清与方案决策；复杂架构或高风险业务取舍可按需委派 `@oracle`（analysis）提供 advisory；澄清完成后以方案总批准单问完成方向批准 | `.oceanus/spec/` |
 | **Plan** | Sisyphus 负责拆分任务、依据 spec 自查依赖/范围/验证并维护进度台账；复杂架构或高风险业务可按需咨询 Oracle advisory | `.oceanus/plan/` + 批准记录 |
 | **Execute** | 主 agent 按计划顺序直接执行（读代码/编辑/测试），上下文缺口委派 `@explorer` 补侦察；批量机械任务满足Fixer三条件（文件集完全不相交 + 机械同构 + 任务数 ≥3）时并行 `@fixer`；视觉迭代任务 `@designer`；需求变化回 discuss，结构变化回 Plan | 代码变更 + 更新后的计划 |
-| **Review** | Sisyphus 收集证据、运行基础验证并将正式审查委派 `@oracle`（双信号分级路由）；CBM 可按最终 diff 刷新索引但 fail-open | 审查报告 |
-| **Finish** | Sisyphus 只读 Review 报告并收口，不测试、不构建、不调用 CBM、不委派、不修改文件 | 交付总结 |
+| **Review** | Sisyphus 收集证据、运行基础验证并将正式审查委派 `@oracle`（双信号分级路由）；先用所选能力重新索引，再根据最终 diff 核实影响面 | 审查报告 |
+| **Finish** | Sisyphus 只读 Review 报告并收口，不测试、不构建、不调用代码检索工具、不委派、不修改文件 | 交付总结 |
 
 要点：该工作流是 **prompt / skill 层面的约束**，由 `sisyphus` 的提示词与 `sisyphus-*` skill 约定强制执行，**不是**运行时自动 supervisor——插件不会在运行时自动拦截或强制各阶段。禁用相关 Agent 时不得伪造阶段性结果，应如实说明能力缺失。
 
@@ -233,11 +235,10 @@ Agent 负责路由、委派和阶段推进；Skill 负责阶段契约、输入/�
 | `ast_grep_replace` | 按 AST 语法模式替换 | **默认 dry-run**（只预览不改写）；显式 `dryRun: false` 才真正写入；只改写工作区内的文件 |
 | `clipboard_image` | 读取剪贴板图片并保存为文件 | 优先 PNG，返回绝对路径；用于把用户粘贴/截图的图片交给 @observer 做视觉分析 |
 | `oceanus_config_generate` | 把内置厂商 blueprint 生成（或覆盖）为用户级 preset | `/oceanus-config` 对话流程的确定性写入端 |
-| `cbm_*` 系列（7 个） | CBM 代码知识库包装工具：`cbm_index`（索引触发）、`cbm_search_graph`（符号定位）、`cbm_trace`（调用链）、`cbm_code`（符号源码）、`cbm_query`（只读 Cypher）、`cbm_detect_changes`（影响面）、`cbm_status`（索引状态） | codebase-memory-mcp direct MCP 工具的兜底通道，受配置门控，与 direct 工具参数名不混用；详见 [`docs/codebase-memory-mcp.md`](docs/codebase-memory-mcp.md) |
 
 ### 内置 Hook
 
-Hook 通过 `execute.before` / `execute.after` 注册，每个 Hook 独立容错，单个失败不阻断插件启动。固定执行顺序：`before: apply-patch → tool-loop-guard → secret-read-guard → planning-write-guard → direct-mcp-write-guard → cbm-index-repeat-guard → cbm-guidance`；`after: json-error-recovery → tool-output-truncator → tool-loop-guard → cbm-guidance`（`image_materializer` / `image_error_hint` 为 session hook，独立注册）。
+Hook 通过 `execute.before` / `execute.after` 注册，每个 Hook 独立容错，单个失败不阻断插件启动。固定执行顺序：`before: apply-patch → tool-loop-guard → secret-read-guard → planning-write-guard`；`after: json-error-recovery → tool-output-truncator → tool-loop-guard`（`image_materializer` / `image_error_hint` 为 session hook，独立注册）。
 
 | Hook | 位置 | 作用 | 失败边界 |
 |------|------|------|----------|
@@ -247,8 +248,6 @@ Hook 通过 `execute.before` / `execute.after` 注册，每个 Hook 独立容错
 | `tool_loop_guard` | before+after | 检测会话内重复工具调用，达到 `warnAt` 提示、`blockAt` 熔断 | **fail-open** |
 | `secret_read_guard` | before | 阻断 `.env` / `.secrets` 等敏感文件内容进入对话 | 命中即**阻断**（fail-closed on match） |
 | `planning_write_guard` | before | 阻断对 `.oceanus` 产出文档的灾难性缩减覆盖 | 命中即**阻断** |
-| direct MCP 写入保护 / `cbm-index-repeat-guard` | before | 拒绝写入型 codebase-memory-mcp 工具；索引冷却窗内拒绝重复触发 | **fail-closed** |
-| `cbm_guidance` | before+after | 结构化查询前的索引健康提示与重复 grep/read 的 CBM 建议提示 | **fail-open**：CBM 不可用时标记不确定性并继续 |
 | `image_materializer` / `image_error_hint` | session prompt/retry | 粘贴图片物化到 `.oceanus/media/` 并追加路径提示；图片错误注入引导 | **fail-open**，两 hook 相互独立 |
 
 ### AST CLI 安装与诊断
@@ -274,12 +273,9 @@ set AST_GREP_BIN=C:\path\to\ast-grep.exe       # cmd.exe
 
 ## 配置
 
-### codebase-memory-mcp（CBM）
+### 外部代码检索工具
 
-插件内置 CBM 集成，详细的下载、缓存、权限、故障回退及 agent 调度说明见
-[`docs/codebase-memory-mcp.md`](docs/codebase-memory-mcp.md)。默认启用 CLI/MCP 与查询前自动索引，Web UI 则按需启动（默认不自动启动）。
-
-CBM 缓存根优先级为 `codebaseMemory.cacheDir` → 外部 `CBM_CACHE_DIR` → 平台默认；插件 `setup` 后固定本次实例的缓存根快照。该目录是二进制安装缓存，不是 daemon 的索引/数据目录。安装会校验 `current.json`、版本与平台、二进制文件及 `--version`；已有使用不同 cache root 的 daemon 不会被自动接管，需先关闭旧会话并按目标缓存根重启。
+插件不再下载、注册或管理 CBM，也不再提供 `cbm_*` 工具。请自行在宿主配置 MCP 或技能；旧 `codebaseMemory` 配置保留兼容读取但不生效。插件不会清理历史缓存或索引。外部工具的权限与数据访问由用户在宿主和服务端配置，插件不再提供 CBM 专属写保护。详见[迁移说明](docs/codebase-memory-mcp.md)。
 
 ### 多工具浏览器操作与验证（browser_verify）
 
@@ -445,14 +441,13 @@ bun run typecheck # 类型检查
 │   ├── tui.tsx         # TUI sidebar 插件入口（exports["./tui"]）与会话/模型展示
 │   ├── agents/         # 各 agent 定义（oceanus / sisyphus / prometheus + 6 个子 agent）
 │   ├── skills/         # sisyphus 六个阶段与支持型 skill（插件注入，安装无需拷贝）
-│   ├── tools/          # 核心工具（ast-grep / clipboard-image / oceanus-config-generate）；cbm/ 下另有 7 个 CBM 工具
-│   ├── hooks/          # 运行时保护 Hook（apply-patch / json-error-recovery / tool-output-truncator / tool-loop-guard / secret-read-guard / planning-write-guard / cbm-guidance / image 处理）
+│   ├── tools/          # 核心工具（ast-grep / clipboard-image / oceanus-config-generate）
+│   ├── hooks/          # 运行时保护 Hook（apply-patch / json-error-recovery / tool-output-truncator / tool-loop-guard / secret-read-guard / planning-write-guard / image 处理）
 │   ├── config/         # jsonc 配置加载与 schema（paths / loader / schema / utils / constants / presets / vendor-blueprints / tool-matrix）
 │   ├── commands/       # 插件命令（/preset、/git-commit、/ai-ratio、/oceanus-config）
 │   ├── review/         # Oracle 审查场景注册表与 graded 协议（scenes / protocol）
 │   ├── runtime/        # 宿主桥接、setup 阶段编排、workspace 解析与会话能力契约
-│   ├── smoke/          # ast-grep CLI 探测与 setup/CBM 接线 smoke
-│   ├── cbm/            # CBM 下载、校验、进程、索引、MCP、CLI 与 wiring
+│   ├── smoke/          # ast-grep CLI 探测与 setup 接线 smoke
 │   ├── browser/        # agent-browser 浏览器能力层（三级探测、确认门安装）
 │   └── update/         # npm 版本检查、OpenCode 安装上下文、staging 与原子更新
 └── dist/               # 构建产物

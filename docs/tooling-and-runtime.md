@@ -25,7 +25,7 @@ graded 契约与独立审查语义（每个任务首次审查新建 Oracle 会�
 路径引用与不超过 3 行的短摘要为主（不内联长文本），Oracle 按读取优先级
 （审核对象/diff > 验收标准 > plan > 其他上下文）自行读取原始文件；
 completion-audit 场景仍作为完成矩阵审计的条件触发项。Finish 只读 Review 报告，不再测试、
-构建、调用 CBM、委派或写文件。
+构建、调用代码检索工具、委派或写文件。
 
 Ledger 与 Review 报告是不同契约：Ledger 记录任务 id、状态、父子关系和时间等进度视图；
 Review schema 记录 success criteria、证据、发现、验证结果和结论。二者都不能把 registry
@@ -39,8 +39,7 @@ Review schema 记录 success criteria、证据、发现、验证结果和结论�
   为单次编辑绕道 Code Mode（实测 subagent 几乎不绕道）。
   因此 `registerOceanusTools` 在注册包装层为核心工具
   统一注入 `options.codemode: false`，使其进入所有会话（含 subagent）的
-  **直接工具目录**；CBM 工具保持缺省 Code Mode（catalog 形式，见
-  codebase-memory-mcp.md）。宿主原生 write/edit/webfetch/websearch 同样显式
+  **直接工具目录**。宿主原生 write/edit/webfetch/websearch 同样显式
   `codemode: false`。`permission` 不单独设置：宿主以工具名作为 permission
   action，与 `READONLY_DEFAULT_PERMISSION` 的 deny key（ast_grep_replace
   等）对齐，只读 agent 的写入边界经宿主权限系统直接生效。
@@ -85,14 +84,12 @@ Review schema 记录 success criteria、证据、发现、验证结果和结论�
 ## 内置 Hook
 
 固定执行顺序（与 `src/hooks/index.ts` 实际注册序列一致；secret-read-guard /
-planning-write-guard / direct-mcp-write-guard / cbm-index-repeat-guard 随配置注册，
 `image_materializer` / `image_error_hint` 是 session hook，只有真实 Host 暴露相应 API
 时才注册，不计入 execute Hook 顺序）：
 
 ```text
 before: apply-patch → loop-guard.before → secret-read-guard → planning-write-guard
-        → direct-mcp-write-guard → cbm-index-repeat-guard → cbm-guidance.before
-after:  json-error-recovery → tool-output-truncator → tool-loop-guard → cbm-guidance.after
+after:  json-error-recovery → tool-output-truncator → tool-loop-guard
 ```
 
 | Hook | 作用 | fail-open / fail-closed 边界 |
@@ -103,8 +100,6 @@ after:  json-error-recovery → tool-output-truncator → tool-loop-guard → cb
 | `tool_loop_guard` | 检测重复工具调用：达到 `warnAt` 提示、`blockAt` 熔断；不阻止合法 task polling | **fail-open** |
 | `secret_read_guard` | 阻断 `.env` / `.secrets` 等敏感文件内容进入对话 | 命中即**阻断**（fail-closed on match） |
 | `planning_write_guard` | 阻断对 `.oceanus` 产出文档的灾难性缩减覆盖 | 命中即**阻断** |
-| direct MCP 写入保护 / `cbm_index_repeat_guard` | 拒绝写入型 codebase-memory-mcp 工具；索引冷却窗内拒绝重复触发索引 | **fail-closed** |
-| `cbm_guidance` | 在工具执行前后提供 CBM 使用建议与状态提示 | **fail-open**：CBM 不可用时标记不确定性并继续 |
 
 > after Hook 默认 fail-open：保护逻辑失败不阻断已完成的宿主工具结果。
 
@@ -125,8 +120,7 @@ after:  json-error-recovery → tool-output-truncator → tool-loop-guard → cb
     "apply_patch": { "enabled": true },
     "tool_output_truncator": { "enabled": true, "maxOutputBytes": 200000 },
     "json_error_recovery": { "enabled": true },
-    "tool_loop_guard": { "enabled": true, "warnAt": 3, "blockAt": 5, "maxSessions": 512 },
-    "cbm_guidance": { "enabled": true }
+    "tool_loop_guard": { "enabled": true, "warnAt": 3, "blockAt": 5, "maxSessions": 512 }
   }
 }
 ```
@@ -177,20 +171,12 @@ CLI 集成并输出诊断**，不把环境缺失误报为产品失败。
 
 ## 测试与验证
 
-- 单元测试覆盖工具参数、CLI 解析、CBM 与各 Hook。
+- 单元测试覆盖工具参数、CLI 解析与各 Hook。
 - `src/tools/registration.test.ts` / `src/smoke/setup-resilience.test.ts` 在 bun test 下用 mock ctx
-  验证注册契约（Oceanus 工具 + CBM 工具的注册与容错、setup 阶段失败降级）。
+  验证注册契约（Oceanus 工具的注册与容错、setup 阶段失败降级）。
 - 真实 ast-grep CLI 集成测试仅在探针确认可用时运行（`describe.skipIf`）。
 - 真实 OpenCode v2 host 能力（`session.active` / `interrupt` 等）只在 opencode 会话内
   执行插件时验证；当前 smoke 主要是 mock ctx 注册契约，真实 Host/CLI 成功**未宣称、未默认验证**。
-
-### CBM 索引命令注册
-
-CBM 工具共注册 7 个：`cbm_status`、`cbm_index`、`cbm_search_graph`、`cbm_trace`、
-`cbm_code`、`cbm_query`、`cbm_detect_changes`。其中 `cbm_index` 是显式触发索引的
-独立长超时命令（不是 status 的别名），仅在 `codebaseMemory.enabled` 且 CLI fallback
-门控允许时注册。CLI 兼容路径优先 `--args-file`，失败时才回退旧 raw JSON 形式；兼容性
-有单元测试，但未在真实 CBM daemon/CLI 版本矩阵中验证。
 
 ## 不在范围
 

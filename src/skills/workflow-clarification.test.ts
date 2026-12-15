@@ -202,25 +202,15 @@ describe('Sisyphus 工作流澄清契约', () => {
     expect(formalChecks).toContain('不得因某维度未在需求中明确提及而跳过');
   });
 
-  test('CBM 区分 Intake 首次初始化与 Review 刷新', () => {
-    expect(createSisyphusAgent().system).toContain('首次初始化');
-    expect(createSisyphusAgent().system).toContain('代码调研开始前');
-    expect(createSisyphusAgent().system).toContain('刷新');
-    expect(skill('oceanus-review').content).toContain('刷新');
-  });
-
-  test('Intake CBM 初始化先于代码调研：步骤 1 预判触发 + 步骤 7 分类修正', () => {
+  test('Intake 在调研前预检、分类后纠偏，Review 仅核对新鲜度', () => {
     const intake = skill('oceanus-intake').content;
-    expect(intake).toContain('CBM 预判初始化');
+    expect(createSisyphusAgent().system).toContain('代码调研开始前');
     expect(intake).toContain('先于任何代码调研');
-    expect(intake).toContain('触发后不等待完成');
-    expect(intake).toContain('补触发首次');
-    expect(intake).toContain('不回滚，如实记录偏差');
-    // 非代码任务不因普通文本工作触发索引的规则保留
+    expect(intake).toContain('先加载 code-intelligence');
+    expect(intake).toContain('补做能力预检');
     expect(intake).toContain('非代码任务不索引');
-    // 步骤 10 核对语义与 cbm 字段触发时机枚举
-    expect(intake).toContain('核对 CBM 初始化与记录');
-    expect(intake).toContain('未触发及原因');
+    expect(intake).toContain('核对检索记录');
+    expect(skill('oceanus-review').content).toContain('触发一次重建或更新索引');
     // 技术环境调研步骤存在且产出 tech_context 字段
     expect(intake).toContain('技术环境调研');
     expect(intake).toContain('tech_context');

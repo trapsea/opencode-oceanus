@@ -17,9 +17,9 @@ const TARGET_FILES = [
   'src/skills/oceanus-intake.ts', 'src/skills/oceanus-discuss.ts', 'src/skills/oceanus-plan.ts',
   'src/skills/oceanus-execute.ts', 'src/skills/oceanus-review.ts', 'src/skills/oceanus-finish.ts',
   'src/skills/oceanus-debugging.ts',
-  'src/config/constants.ts', 'src/cbm/registry.ts', 'src/cbm/guidance.ts',
+  'src/config/constants.ts',
   'src/hooks/json-error-recovery.ts', 'src/hooks/image-materializer.ts', 'src/hooks/image-error-hint.ts',
-  'src/hooks/tool-loop-guard.ts', 'src/hooks/cbm-guidance.ts', 'README.md',
+  'src/hooks/tool-loop-guard.ts', 'README.md',
   'docs/opencode-v2-compatibility.md', 'docs/prompt-workflow-review-2026-08.md',
   'docs/tooling-and-runtime.md', 'docs/codebase-memory-mcp.md',
 ];

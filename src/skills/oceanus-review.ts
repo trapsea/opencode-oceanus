@@ -1,5 +1,4 @@
 import type { SkillDefinition } from './types';
-import { CBM_LOOKUP_ORDER_NOTE } from '../cbm/registry';
 
 const OCEANUS_REVIEW_SKILL: SkillDefinition = {
   name: 'oceanus-review',
@@ -74,8 +73,8 @@ Review 是 Execute 完成后的正式审查阶段；Intake、discuss、Plan 和 
 
 ## 步骤
 0. **当前目录范围**——审查始终针对当前目录中的实际 diff 执行；不创建或合并隔离工作区。
-1. **审查查询前规划 CBM 预算**——先根据实际 diff 分类：纯文档 diff（仅 Markdown、注释或文案，且不影响代码契约）跳过刷新，记录 \`cbm: skipped (docs-only)\`。其余 diff 在 Review 开始允许调用 \`cbm_index\` 刷新索引（唯一索引入口），成功后再执行查询：首次尝试最多 30 秒；状态为 starting/in-progress 或超时时，用 \`cbm_status\` 确认状态而非重复触发索引（冷却期内重触发会被运行时拦截），最多确认一次、最多 60 秒；总预算严格为 90 秒。预算耗尽、失败或工具不可用时记录 \`cbm: stale\`，改用 grep/read 与手工 diff 复查，记录降级证据、覆盖范围和残余风险，但不得仅因 CBM 故障阻断 Review。
-2. **在实际 diff 上重新检查影响面**——索引完成后，${CBM_LOOKUP_ORDER_NOTE}：用 trace_path / detect_changes 对实际 diff 排查影响面（depth 按 depth 场景规则）。以实际代码为准，并与 plan 的 \`impact_estimate\` 普通对比；差异解释或退回 execute。
+1. **审查查询前重建索引**——按 code-intelligence 复用 Intake 所选工具与工作区，在影响面查询前触发一次重建或更新索引，确认当前 diff 与未提交变更的覆盖；入口缺失、无权限或失败时记录并降级。首次尝试最多 30 秒；若仍处理中，最多确认一次、最多 60 秒，不重复触发；总预算 90 秒。预算耗尽或索引过期标记 \`retrieval: stale\`，改用 grep/read 与手工 diff 继续，记录降级原因、覆盖范围和残余风险。
+2. **在实际 diff 上重新检查影响面**——按可用能力核对变更符号、调用链和新增文件，以当前源码为准。
 3. **与计划预估普通对比**——将实际 diff 的影响面与 plan 的 \`impact_estimate\` 对比；一致则记为证据，不一致则解释差异或退回 execute。同时对比每任务实际与预估 diff 行数，显著偏差记为 plan 质量信号。
 4. **执行最终审查门禁**——在进入 Finish 前，根据 spec 和 plan 审查最终实际输出。
    - **代码格式审查**——对实际代码 diff（不含无关文件）识别并执行项目已有的 formatter 或 \`format:check\` 命令；读取完整输出与退出码，并确认修改区域的换行、import、声明、方法和控制流符合仓库风格。若仓库没有格式化命令，必须明确记录“无可用 formatter”，并以 \`git diff --check\` 和人工结构检查作为降级证据；已有格式检查失败或代码仍明显难以审查时，作为 **BLOCKER** 列入回退清单，不得仅以测试通过替代格式证据。
@@ -140,8 +139,8 @@ Review 的正式审查由 Oracle 只读执行，不修改代码、不运行 task
 - Review 是阶段之间的必经步骤，且正式审查默认由 Oracle 执行；Completion Audit 可作为其完成矩阵核查的一部分。
 - 除非最终状态发生变化，否则不要重复已有证据。
 - 如果某项发现无法验证，应明确说明不确定性，而不是自行假定。
-- **CBM 边界**：对变更入口与影响面做独立验证，以实际 diff 为准，并与 plan 的 impact_estimate 普通对比；CBM 不可用时明确记录降级证据。
-- **CBM 预算与 fail-open**：纯文档 diff 不初始化；非文档 diff 遵守 30s + 最多一次 60s 重试、总预算 90s。失败只标记 \`cbm: stale\` 并用 grep/read+手工 diff 继续，不能把 CBM 故障当作 Review 失败。
+- **检索边界**：对变更入口与影响面做独立验证；工具不可用时记录降级证据，不因工具故障阻断审查。
+- 缺少必要证据时不得把查询失败或空结果当作通过。
 - 在将任何任务标记为真正完成前执行完成审计；缺口（未覆盖准则）应退回 execute，不得接受。
 
 ## 阶段切换（仅限六阶段主流程）

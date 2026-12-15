@@ -66,7 +66,7 @@ describe('prometheus 受限 primary 权限契约', () => {
     expect(plain).not.toContain('受限委派白名单');
   });
 
-  test('prompt 契约：CBM 段来自注册表、含阶段限定的身份边界与可执行交接', () => {
+  test('prompt 契约：通用只读检索、含阶段限定的身份边界与可执行交接', () => {
     const system = createPrometheusAgent().system!;
     expect(system).toContain('你是 Prometheus');
     expect(system).toContain('你是研究者和规划者，不是执行者');

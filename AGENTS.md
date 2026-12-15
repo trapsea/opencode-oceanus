@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-`opencode-oceanus` 是基于 OpenCode v2（2.0 正式版）插件 API 的 TypeScript/Bun 插件，当前包版本为 `1.1.0`。它注册 Oceanus 编排器、Sisyphus 六阶段工作流、专家 agents、内置 skills、工具、运行时 hooks、CBM 集成、TUI 入口和自动更新能力。依赖 `@opencode/{plugin,schema}@2.1.1`，运行期兼容 2.0.10 … 2.1.1 宿主（2.0 起宿主包族已迁 `@opencode/*` 新 scope；版本基线以 `docs/opencode-v2-compatibility.md` 为准）。
+`opencode-oceanus` 是基于 OpenCode v2（2.0 正式版）插件 API 的 TypeScript/Bun 插件，当前包版本为 `1.1.0`。它注册 Oceanus 编排器、Sisyphus 六阶段工作流、专家 agents、内置 skills、工具、运行时 hooks、外部代码检索技能、TUI 入口和自动更新能力。依赖 `@opencode/{plugin,schema}@2.1.1`，运行期兼容 2.0.10 … 2.1.1 宿主（2.0 起宿主包族已迁 `@opencode/*` 新 scope；版本基线以 `docs/opencode-v2-compatibility.md` 为准）。
 
 OpenCode 版本锁定、API 事实与验证边界集中记录在 [`docs/opencode-v2-compatibility.md`](docs/opencode-v2-compatibility.md)，变更 OpenCode 依赖或宿主 API 前必须先更新该文档。
 
@@ -13,14 +13,13 @@ OpenCode 版本锁定、API 事实与验证边界集中记录在 [`docs/opencode
 | `src/index.ts` | CLI 插件入口、`Plugin.define`、setup 阶段及 agent/skill/command/tool/hook 接线 |
 | `src/tui.tsx` | TUI sidebar 插件入口与会话/模型展示 |
 | `src/agents/` | 9 个 agent 定义、工厂与编排协议 |
-| `src/skills/` | 11 个内置 skill：`opencode-oceanus`、6 个 Sisyphus 阶段、`oceanus-debugging`、视觉分析（`clipboard-image-observer`）与浏览器操作/验证（`browser` 统一入口、`agent-browser` CLI 手册） |
-| `src/tools/` | 4 个核心工具（`ast_grep_search` / `ast_grep_replace` / `clipboard_image` / `oceanus_config_generate`）；`src/tools/cbm/` 另有 7 个受配置门控的 CBM 工具 |
-| `src/hooks/` | 工具输入输出、循环、敏感读取与规划文档保护、CBM 引导与索引防重、图片处理保护 |
+| `src/skills/` | 12 个内置 skill：通用检索 `code-intelligence`、`opencode-oceanus`、6 个 Sisyphus 阶段、`oceanus-debugging`、视觉分析（`clipboard-image-observer`）与浏览器操作/验证（`browser` 统一入口、`agent-browser` CLI 手册） |
+| `src/tools/` | 4 个核心工具（`ast_grep_search` / `ast_grep_replace` / `clipboard_image` / `oceanus_config_generate`） |
+| `src/hooks/` | 工具输入输出、循环、敏感读取与规划文档保护、图片处理保护 |
 | `src/config/` | Zod schema、配置加载、preset、默认值、路径与工具选择矩阵单一来源（`tool-matrix.ts`） |
 | `src/runtime/` | 宿主桥接、setup 阶段编排（runOptionalStages）、workspace 解析与会话能力契约 |
 | `src/review/` | Oracle 审查场景注册表与 graded 协议（scenes / protocol） |
-| `src/smoke/` | ast-grep CLI 探测与 setup/CBM 接线 smoke 测试 |
-| `src/cbm/` | CBM 下载、校验、进程、索引、MCP、CLI 与 wiring |
+| `src/smoke/` | ast-grep CLI 探测与 setup 接线 smoke 测试 |
 | `src/browser/` | agent-browser 浏览器能力层：三级探测、确认门安装与 setup 接线（选择协议在 `browser` skill） |
 | `src/update/` | npm 版本检查、OpenCode 安装上下文、staging 与原子更新 |
 | `src/commands/` | 插件命令：`/preset`、`/git-commit`、`/ai-ratio`、`/oceanus-config` |
@@ -64,7 +63,7 @@ bun run check
 - [`README.md`](README.md)：安装、配置、功能概览；遇到与源码不一致时以源码、类型和锁文件为准。
 - [`docs/opencode-v2-compatibility.md`](docs/opencode-v2-compatibility.md)：OpenCode v2（含 2.0 正式版）兼容矩阵与升级清单。
 - [`docs/tooling-and-runtime.md`](docs/tooling-and-runtime.md)：工具与运行时保护。
-- [`docs/codebase-memory-mcp.md`](docs/codebase-memory-mcp.md)：CBM 安装、缓存、权限和降级。
+- [`docs/codebase-memory-mcp.md`](docs/codebase-memory-mcp.md)：外部工具迁移与权限说明。
 - [`docs/agent-browser.md`](docs/agent-browser.md)：浏览器验证（browser_verify）安装、配置、批问语义与降级。
 - [`docs/prompt-workflow-review-2026-08.md`](docs/prompt-workflow-review-2026-08.md)：工作流审查记录。
 - `.oceanus/spec/` / `.oceanus/plan/` / `.oceanus/review/`：SDD 开启时才生成的阶段产物目录（当前仓库实际仅存在 `media/`）；与 `progress/`、`media/` 一同被 gitignore，SDD 产物一律不入库；新增 SDD 文档前确认用户选择开启 SDD。

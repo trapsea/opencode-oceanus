@@ -1,5 +1,5 @@
 import type { AgentOverrideConfig } from '../config/schema';
-import { CBM_LIFECYCLE, DIRECT_MCP_POLICY } from '../cbm/registry';
+import { CODE_LOOKUP_NOTE } from '../config/tool-matrix';
 import { CODEMODE_CALLING_PROTOCOL, SISYPHUS_WORKFLOW_PROTOCOL, THREE_ROUND_TEMPLATE } from './protocol';
 
 export type PermissionConfig = NonNullable<AgentOverrideConfig['permission']>;
@@ -263,8 +263,8 @@ ${CODEMODE_CALLING_PROTOCOL}
 ${THREE_ROUND_TEMPLATE}
 遇到 bug、测试失败或异常行为时加载 oceanus-debugging Skill，先完成根因调查再修复。`,
     workflow: variant === 'sisyphus'
-      ? `${SISYPHUS_WORKFLOW_PROTOCOL}\n\nCBM 生命周期摘要：${CBM_LIFECYCLE.brief}\n\n${DIRECT_MCP_POLICY}`
-      : `需求、验收或范围变化时返回适当阶段；没有当前证据不得声称完成。\nCBM 生命周期：${CBM_LIFECYCLE.brief}\n\n${DIRECT_MCP_POLICY}`,
+      ? `${SISYPHUS_WORKFLOW_PROTOCOL}\n\n${CODE_LOOKUP_NOTE}`
+      : `需求、验收或范围变化时返回适当阶段；没有当前证据不得声称完成。\n${CODE_LOOKUP_NOTE}`,
     communication: `${wait}\n${OUTPUT_LANGUAGE}\n直接、简洁、诚实地回答；不猜测关键事实，不重复用户请求，不用口头总结替代验证证据。`,
   };
 }

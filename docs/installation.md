@@ -224,7 +224,7 @@ bun add -D @ast-grep/cli   # 或 cargo install ast-grep、brew install ast-grep
 
 ### CBM（codebase-memory-mcp）
 
-无需手动安装：二进制由内置 SHA-256 manifest 驱动的 `provision` 流程自动下载校验，不信任网络返回的哈希。详见 [`codebase-memory-mcp.md`](codebase-memory-mcp.md)。
+插件不再托管。请自行在宿主配置已有 MCP 或技能；旧托管配置已失效。详见 [`codebase-memory-mcp.md`](codebase-memory-mcp.md)。
 
 ### agent-browser 浏览器验证
 

@@ -151,42 +151,6 @@ export const HooksConfigSchema = z
   .strict();
 
 /**
- * codebase-memory-mcp 的 Web UI 配置。
- * 默认不自动启动 UI（`autoStart=false`）；host/port/open 均可配置覆盖。
- * `.strict()` 拒绝未知字段。
- */
-export const CodebaseMemoryUiConfigSchema = z
-  .object({
-    enabled: z.boolean().optional(),
-    autoStart: z.boolean().optional(),
-    host: z.string().min(1).optional(),
-    port: z.number().int().min(1).max(65535).optional(),
-    open: z.boolean().optional(),
-  })
-  .strict();
-
-/**
- * codebase-memory-mcp 集成配置。
- * 仅包含开关、版本/路径与生命周期控制；缺省字段使用默认值（见 utils.ts）。
- * `.strict()` 拒绝未知字段。
- */
-export const CodebaseMemoryConfigSchema = z
-  .object({
-    enabled: z.boolean().optional(),
-    autoDownload: z.boolean().optional(),
-    version: z.string().min(1).optional(),
-    binaryPath: z.string().min(1).optional(),
-    cacheDir: z.string().min(1).optional(),
-    autoIndex: z.boolean().optional(),
-    indexOnStart: z.boolean().optional(),
-    mcp: z.boolean().optional(),
-    cliFallback: z.boolean().optional(),
-    guidance: z.boolean().optional(),
-    ui: CodebaseMemoryUiConfigSchema.optional(),
-  })
-  .strict();
-
-/**
  * agent-browser 前端渲染验证的能力级配置。
  * 仅包含开关、版本/路径与目录控制；缺省字段使用默认值（见 utils.ts）。
  * 与 codebaseMemory 不同：agent-browser 走官方 npm 分发且自带 doctor 自检，
@@ -233,7 +197,8 @@ export const PluginConfigSchema = z
     disabled_hooks: z.array(z.string()).optional(),
     tools: ToolsConfigSchema.optional(),
     hooks: HooksConfigSchema.optional(),
-    codebaseMemory: CodebaseMemoryConfigSchema.optional(),
+    /** 已移除的旧配置，仅为兼容读取，无运行效果。 */
+    codebaseMemory: z.unknown().optional(),
     agentBrowser: AgentBrowserConfigSchema.optional(),
     autoUpdate: AutoUpdateConfigSchema.optional(),
     /**
@@ -251,11 +216,5 @@ export type ToolConfig = z.infer<typeof ToolConfigSchema>;
 export type HookConfig = z.infer<typeof HookConfigSchema>;
 export type ToolsConfig = z.infer<typeof ToolsConfigSchema>;
 export type HooksConfig = z.infer<typeof HooksConfigSchema>;
-export type CodebaseMemoryConfig = z.infer<
-  typeof CodebaseMemoryConfigSchema
->;
 export type AgentBrowserConfig = z.infer<typeof AgentBrowserConfigSchema>;
 export type AutoUpdateConfig = z.infer<typeof AutoUpdateConfigSchema>;
-export type CodebaseMemoryUiConfig = z.infer<
-  typeof CodebaseMemoryUiConfigSchema
->;

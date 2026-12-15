@@ -5,14 +5,13 @@ import { getAgentDefinitions } from './agents';
 import type { AgentOverrideConfig, PluginConfig } from './config/schema';
 import { loadPluginConfig } from './config/loader';
 import { getAgentBrowserConfig } from './config/utils';
+import { getUpdateCacheRoot } from './update/paths';
 import { getUserPresetConfigPath, readUserConfig, resolveSessionModelRef, switchPresetOnDisk, type Preset } from './config/presets';
 import { skillsForBrowser } from './skills';
 import { detectAgentBrowser, installAgentBrowser } from './browser';
 import { createCommands } from './commands';
-import { registerCbmMcp } from './cbm/mcp';
 import { registerOceanusTools } from './tools';
 import { registerOceanusHooks } from './hooks';
-import { buildCbmSharedDeps, startDaemonPrewarm, waitForDaemonReady, type CbmWiringInjections } from './cbm/wiring';
 import type { PluginSetupContext } from './runtime/types';
 import { registerAutoUpdate } from './update';
 import { cleanupStaleVersions } from './update/cleanup';
@@ -162,35 +161,10 @@ async function applyAgentDefinitions(
 export interface RunSetupOptions {
   /** 覆盖配置加载（测试注入；缺省 loadPluginConfig）。 */
   loadConfig?: (opts: { directory: string }) => PluginConfig;
-  /** CBM 接线注入（测试替换网络/进程；缺省走真实实现）。 */
-  cbm?: CbmWiringInjections;
+  logger?: (message: string, meta?: Record<string, unknown>) => void;
 }
 
-/**
- * 插件 setup 主体（CBM-13 入口接线）。
- *
- * 抽出为可测试函数：smoke 测试用 fake ctx + 注入的 CBM 依赖验证接线顺序、
- * 后台安装不阻塞、失败降级与共享 indexer/缓存根。生产环境由 {@link runSetup}
- * 以真实 ctx 调用。
- *
- * 接线顺序：
- *   1. 解析 resolved codebaseMemory，计算共享 cacheRoot，构造共享依赖；
- *   2. `startBackgroundInstall(installOptions)`，**不 await**（后台安装非阻塞）；
- *   3. 注册 agents / skills（agent 拓扑已收敛：metis/momus 并入 oracle 场景，见 src/review/）；
- *   4. 注册命令（preset / git-commit / ai-ratio / oceanus-config；cbm 不再暴露
- *      用户命令，能力由 MCP 工具供 agent 调度）；
- *   5. `cbm-daemon` 阶段**前台等待** permanent daemon 就绪（默认 15s 上限，
- *      超时/失败 fail-open）——必须先于 mcp 注册完成，使宿主 reload 后 spawn 的
- *      stdio MCP server 全部 connect-to-warm，消除 daemon 冷启动竞态；
- *   6. **非阻塞**注册 `codebase-memory-mcp`（占位→安装完成启用；安装完成路径
- *      在 reload 前再次确保 daemon 就绪，不阻塞插件启动）；
- *   7. 注册 CLI fallback 工具，传入共享 runDeps / indexer（env 经 config 推导）；
- *   8. 注册 guidance hooks，复用同一 indexer / runDeps；
- *   9. agent-browser 能力探测与可选安装（fail-open、detached，不阻塞启动）；
- *  10. 注册自动更新（依赖 ctx.event；含历史版本清扫与三级回退安装）。
- *
- * 所有 CBM 接线独立 try/catch/fail-open：任一环节失败不阻塞其余子系统。
- */
+/** 注册插件能力；各阶段独立容错。 */
 export async function runSetup(
   ctx: PluginSetupContext,
   options: RunSetupOptions = {},
@@ -199,7 +173,7 @@ export async function runSetup(
   // （此前缺省为 noop，hooks 阶段透传后全部静默丢弃，无法定位为何不登记）。
   // 注入 logger（CBM 接线/测试）优先；消息体已带 [oceanus] 前缀，此处不再重复加。
   const log: (message: string, meta?: Record<string, unknown>) => void =
-    options.cbm?.logger ?? ((message, meta) => console.warn(message, meta));
+    options.logger ?? ((message, meta) => console.warn(message, meta));
   const report = (stage: string, error: unknown) =>
     console.warn(`[oceanus] ${stage}`, error);
   // OpenCode service 可承载多个项目，优先使用 V2 location.directory；旧宿主
@@ -213,21 +187,7 @@ export async function runSetup(
     configuredSteps: new Set(),
   };
 
-  // 1) 共享 CBM 依赖：cacheRoot = 显式 cacheDir ?? 默认；供 provision/MCP/CLI/UI 复用。
-  const shared = buildCbmSharedDeps(config, options.cbm);
-
-  // 2) 后台安装：只触发不 await，绝不阻塞插件启动（fail-open）。
-  //    同步 throw 与异步 rejection 都吞掉，避免未处理 rejection 干扰插件。
-  if (shared.cm.enabled && shared.cm.autoDownload) {
-    try {
-      const bg = shared.startBackground();
-      if (bg && typeof bg.catch === 'function') {
-        bg.catch((e) => log('[oceanus] CBM 后台安装失败(fail-open)', { error: messageOf(e) }));
-      }
-    } catch (e) {
-      log('[oceanus] CBM 后台安装启动失败(fail-open)', { error: messageOf(e) });
-    }
-  }
+  const updateCacheRoot = getUpdateCacheRoot();
 
   const cleanupRunner = createCleanupRunner(report);
   let hasCleanup = false;
@@ -384,90 +344,16 @@ export async function runSetup(
     },
 
     {
-      name: 'cbm-daemon',
-      run: async () => {
-        // CBM permanent daemon 前台等待式预热必须先于 MCP 注册完成：宿主
-        // reload 后 spawn 的 stdio MCP server 是首个 committed client，若落在
-        // daemon 冷启动窗口内会报 Connection closed / 30s 超时，并抢先以
-        // session-managed 拉起 daemon 使 permanent 永远无法建立。await 本阶段
-        // （就绪等待默认 15s 上限，超时/失败 fail-open 不阻塞）后再进入 mcp
-        // 注册，所有 stdio 连接变为 connect-to-warm。
-        await startDaemonPrewarm(shared, log, {
-          prewarm: options.cbm?.prewarm,
-        });
-      },
-    },
-
-    {
-      name: 'mcp',
-      run: () => {
-        // MCP 明确 detached：Promise pending 不得阻塞 setup，rejection 统一报告 async。
-        const pending = registerCbmMcp(ctx, config, {
-      cacheRoot: shared.cacheRoot,
-      logger: log,
-      ensureInstalled: async (opts) => {
-        try {
-          const installation = shared.ensureInstalled(opts);
-          // 立即挂载 rejection handler，避免 detached 安装 Promise 在 setup 返回窗口泄漏。
-          installation.catch((error) => {
-            report('mcp.async', error);
-            log('[oceanus] mcp.async', { error: messageOf(error) });
-          });
-          return await installation;
-        } catch (error) {
-          throw error;
-        }
-      },
-      // 首次安装完成、启用 server 前确保 daemon 就绪（reload 后宿主 spawn 的
-      // stdio server 才能 connect-to-warm；fail-open；prewarm 注入与 cbm-daemon
-      // 阶段对齐，便于集成测试以 fake 覆盖）。
-      ensureDaemonReady: (bin, cacheRoot) =>
-        waitForDaemonReady(cacheRoot, bin, log, options.cbm?.prewarm),
-        });
-        void Promise.resolve(pending)
-          .then((res) => {
-            // 结构化注册结果：未变（跳过 reload）/占位/安装/移除均可见，便于把
-            // 「连接重建窗口」与真实连接失败区分开（fail-open 不受影响）。
-            log('[oceanus] CBM mcp 注册结果', {
-              server: res.server,
-              registered: res.registered,
-              disabled: res.disabled,
-              unchanged: res.unchanged,
-              installed: res.installed,
-              mutated: res.mutated,
-              reloaded: res.reloaded,
-              skippedUnknown: res.skippedUnknown,
-            });
-          })
-          .catch((e) => {
-            report('mcp.async', e);
-            log('[oceanus] mcp.async', { error: messageOf(e) });
-          });
-      },
-    },
-
-    {
       name: 'tools',
       run: async () => {
-        // CBM daemon 预热已前移至 'cbm-daemon' 阶段（必须先于 MCP 注册执行）。
-        // 注册 CLI fallback 工具：复用共享 runDeps / indexer
-        // （env=CBM_CACHE_DIR 由 tools 层经 config.codebaseMemory.cacheDir 推导）。
-        await registerOceanusTools(ctx, config, {
-          cbmRunDeps: shared.runDeps,
-      cbmIndexer: shared.indexer,
-      cbmCacheRoot: shared.cacheRoot,
-        });
+        await registerOceanusTools(ctx, config);
       },
     },
 
     {
       name: 'hooks',
       run: async () => {
-        // 注册 hooks：cbm-guidance 复用同一 indexer / runDeps。
-        await registerOceanusHooks(ctx, config, {
-      runDeps: shared.runDeps,
-      indexer: shared.indexer,
-        });
+        await registerOceanusHooks(ctx, config);
       },
     },
 
@@ -581,7 +467,7 @@ export async function runSetup(
         );
       }
       await installStaged({
-        cacheRoot: shared.cacheRoot,
+        cacheRoot: updateCacheRoot,
         version,
         packageSpec: `opencode-oceanus@${version}`,
         sourceDir: process.cwd(),

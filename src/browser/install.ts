@@ -1,4 +1,4 @@
-import { crossSpawn, type SpawnFn } from '../cbm/process';
+import { crossSpawn, type SpawnFn } from '../runtime/process';
 import { detectAgentBrowser, type AgentBrowserDetectResult } from './detect';
 
 /**

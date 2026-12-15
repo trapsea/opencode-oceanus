@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { SpawnFn, SpawnProc } from '../cbm/process';
+import type { SpawnFn, SpawnProc } from '../runtime/process';
 import {
   BrowserInstallError,
   installAgentBrowser,

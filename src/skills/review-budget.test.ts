@@ -3,21 +3,21 @@ import { OCEANUS_REVIEW_SKILL } from './oceanus-review';
 
 const { content, description } = OCEANUS_REVIEW_SKILL;
 
-describe('Review CBM budget/fail-open contract', () => {
-  test('纯文档 diff 跳过索引', () => {
-    expect(content).toMatch(/纯文档 diff[\s\S]{0,100}跳过.*cbm_index/);
+describe('Review 检索 budget/fail-open contract', () => {
+  test('审查前重新索引所选工作区', () => {
+    expect(content).toContain('触发一次重建或更新索引');
   });
 
-  test('首次成功与一次状态确认受预算约束（guard 语义下不重复触发索引）', () => {
+  test('索引尝试与一次状态确认受预算约束', () => {
     expect(content).toMatch(/首次.*30 秒/);
     expect(content).toMatch(/最多确认一次.*60 秒|最多.*确认一次.*60 秒/);
     expect(content).toMatch(/总预算.*90 秒/);
-    // 重触发被运行时拦截的口径必须与预算段共存
-    expect(content).toMatch(/冷却期内重触发会被运行时拦截/);
+    // 状态确认不能隐式触发刷新
+    expect(content).toMatch(/不重复触发/);
   });
 
   test('预算耗尽 fail-open 并记录 stale', () => {
-    expect(content).toMatch(/预算耗尽[\s\S]{0,100}cbm: stale/);
+    expect(content).toMatch(/预算耗尽[\s\S]{0,100}retrieval: stale/);
     expect(content).toMatch(/grep\/read.*手工 diff[\s\S]{0,80}不得阻断|继续/);
   });
 

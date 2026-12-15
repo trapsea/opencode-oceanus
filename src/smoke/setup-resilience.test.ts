@@ -53,26 +53,12 @@ function host(overrides: Record<string, unknown> = {}) {
 }
 
 const config = () => ({ agents: {}, tools: {}, hooks: {}, codebaseMemory: { enabled: false } }) as any;
-const cbm = (logger?: (message: string, meta?: Record<string, unknown>) => void) => ({
-  logger,
-  createIndexer: () => ({
-    ensureIndexed: async () => ({ kind: 'degraded', reason: 'smoke', message: 'smoke' }),
-    isIndexed: () => false,
-    isIndexing: () => false,
-    getLastOutcome: () => undefined,
-    reset: () => {},
-  }),
-  startBackgroundInstall: async () => null,
-  ensureInstalled: async () => null,
-  repair: async () => null,
-});
-
 describe('setup 入口阶段化韧性（RED）', () => {
   test('agent 采样值写入 V2 request.body，steps 写入顶层', async () => {
     const ctx = host();
     await runSetup(ctx, {
       loadConfig: () => ({ ...config(), agents: { oracle: { steps: 23, request: { body: { temperature: 0 } } } } }),
-      cbm: cbm(),
+
     });
     expect(ctx.registeredAgents.oracle.steps).toBe(23);
     expect(ctx.registeredAgents.oracle.request.body).toEqual({ temperature: 0 });
@@ -81,7 +67,7 @@ describe('setup 入口阶段化韧性（RED）', () => {
   });
   test('skill 注册使用 OpenCode 2.0.5 要求的 path 字段', async () => {
     const ctx = host();
-    await runSetup(ctx, { loadConfig: config, cbm: cbm() });
+    await runSetup(ctx, { loadConfig: config });
 
     expect(ctx.registeredSkills.length).toBeGreaterThan(0);
     for (const skill of ctx.registeredSkills) {
@@ -95,7 +81,7 @@ describe('setup 入口阶段化韧性（RED）', () => {
       const ctx = host();
       await runSetup(ctx, {
         loadConfig: () => enabled ? config() : { ...config(), agentBrowser: { enabled } },
-        cbm: cbm(),
+
       });
       for (const name of ['browser', 'agent-browser', 'oceanus-intake']) {
         const matches = ctx.registeredSkills.filter((item: { name: string }) => item.name === name);
@@ -109,7 +95,7 @@ describe('setup 入口阶段化韧性（RED）', () => {
     const ctx = host();
     await expect(runSetup(ctx, {
       loadConfig: () => { throw new Error('invalid config'); },
-      cbm: cbm(),
+
     })).rejects.toThrow('invalid config');
     expect(ctx.calls).toEqual([]);
   });
@@ -118,24 +104,17 @@ describe('setup 入口阶段化韧性（RED）', () => {
     const ctx = host({
       agent: { transform: async () => { throw new Error('agent transform'); } },
     });
-    await expect(runSetup(ctx, { loadConfig: config, cbm: cbm() })).resolves.toBeDefined();
+    await expect(runSetup(ctx, { loadConfig: config })).resolves.toBeDefined();
     expect(ctx.calls).toContain('skill.transform');
     expect(ctx.calls).toContain('command.transform');
   });
 
-  test('MCP Promise pending 不阻塞返回，rejection 通过 mcp.async 报告', async () => {
-    const messages: string[] = [];
+  test('插件不注册或修改外部 MCP', async () => {
     const ctx = host();
-    let rejectPending!: (error: Error) => void;
-    const pending = new Promise<never>((_, reject) => { rejectPending = reject; });
     await runSetup(ctx, {
-      loadConfig: () => ({ ...config(), codebaseMemory: { enabled: true, autoDownload: true, binaryPath: '/definitely-missing' } }),
-      cbm: { ...cbm((message) => messages.push(message)), ensureInstalled: async () => pending },
+      loadConfig: () => ({ ...config(), codebaseMemory: { enabled: true, autoDownload: true } }),
     });
-    expect(ctx.calls).toContain('mcp.transform');
-    rejectPending(new Error('mcp registration failed'));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(messages.some((message) => message.includes('mcp.async'))).toBe(true);
+    expect(ctx.calls).not.toContain('mcp.transform');
   });
 
   test('host-facing cleanup 会触发 agent dispose 与 reload 重试语义（preset reload 已迁移 TUI 侧）', async () => {
@@ -147,7 +126,7 @@ describe('setup 入口阶段化韧性（RED）', () => {
         reload: async () => { reloads += 1; if (reloads === 1) throw new Error('reload once'); },
       },
     });
-    const cleanup = await runSetup(ctx, { loadConfig: config, cbm: cbm() });
+    const cleanup = await runSetup(ctx, { loadConfig: config });
     expect(typeof cleanup).toBe('function');
     cleanup?.();
     expect(reloads).toBeGreaterThan(0);
@@ -164,7 +143,7 @@ describe('setup 入口阶段化韧性（RED）', () => {
         reload: async () => {},
       },
     });
-    const cleanup = await runSetup(ctx, { loadConfig: config, cbm: cbm() });
+    const cleanup = await runSetup(ctx, { loadConfig: config });
     expect(typeof cleanup).toBe('function');
     expect(() => cleanup?.()).not.toThrow();
   });
@@ -173,7 +152,7 @@ describe('setup 入口阶段化韧性（RED）', () => {
 describe('setup 会话身份契约（Wave 2A）', () => {
   test('setup 不读取 SessionDomain 的 sessionID/id，也不以空 sessionID 调用宿主 get', async () => {
     const ctx = host();
-    await runSetup(ctx, { loadConfig: config, cbm: cbm() });
+    await runSetup(ctx, { loadConfig: config });
     // 宿主 ctx.session 是 SessionDomain API 对象，没有会话身份字段；
     // setup 期不存在真实会话，伪造 parentSessionID 属于违约。
     expect(ctx.sessionIdentityReads).toEqual([]);
@@ -184,11 +163,11 @@ describe('setup 会话身份契约（Wave 2A）', () => {
 
   test('session.get 缺失（旧宿主最小面）时 setup 仍 fail-open 完成全部注册', async () => {
     const ctx = host({ session: {} });
-    await expect(runSetup(ctx, { loadConfig: config, cbm: cbm() })).resolves.toBeDefined();
+    await expect(runSetup(ctx, { loadConfig: config })).resolves.toBeDefined();
     // session.get 缺失不得阻断与 session 无关的注册阶段。
     expect(ctx.calls).toContain('agent.transform');
     expect(ctx.calls).toContain('skill.transform');
     expect(ctx.calls).toContain('command.transform');
-    expect(ctx.calls).toContain('mcp.transform');
+    expect(ctx.calls).not.toContain('mcp.transform');
   });
 });

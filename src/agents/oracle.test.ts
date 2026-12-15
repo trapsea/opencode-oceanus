@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createOracleAgent } from './oracle';
-import { cbmSection } from '../cbm/registry';
+import { CODE_LOOKUP_NOTE } from '../config/tool-matrix';
 import { REVIEW_SCENES } from '../review/scenes';
 
 describe('oracle 基础定义', () => {
@@ -122,9 +122,9 @@ describe('oracle 原人设与注入保持', () => {
     expect(system).toContain('相关时指出具体文件/行号');
   });
 
-  test('cbmSection("oracle") 注入保持不变', () => {
+  test('注入通用检索规则', () => {
     const system = createOracleAgent().system!;
-    expect(system).toContain(cbmSection('oracle'));
+    expect(system).toContain(CODE_LOOKUP_NOTE);
   });
 });
 

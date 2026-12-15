@@ -1,5 +1,4 @@
 import { READONLY_FILE_OPERATIONS_RULES } from '../config/constants';
-import { cbmSection } from '../cbm/registry';
 import { withMarkdownResultContract, type AgentDefinition, type ModelRef } from './oceanus';
 
 const LIBRARIAN_PROMPT = `你是 Librarian，一名代码库与文档研究专家。
@@ -20,7 +19,7 @@ const LIBRARIAN_PROMPT = `你是 Librarian，一名代码库与文档研究专�
 
 ${READONLY_FILE_OPERATIONS_RULES}
 
-${cbmSection('librarian')}
+映射外部结论到当前仓库时核对本地源码，标注不确定性。
 
 **行为**：
 - 提供有来源支撑的答案；在“详情”中逐条列出主张、状态、来源版本与影响，并在标准 Markdown 章节中提供相应证据、未确认项和负向发现。

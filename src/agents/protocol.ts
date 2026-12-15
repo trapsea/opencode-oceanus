@@ -25,7 +25,7 @@ export const SISYPHUS_WORKFLOW_PROTOCOL = `
 - 不跳过阶段；Trivial 任务可以在阶段内压缩步骤，但必须记录 \`condensed_steps\` 与理由。
 - 需求、验收或范围变化返回 Discuss/Plan；结构性计划变化返回 Plan。
 - Oracle 在 Review 阶段执行正式只读审查并输出 graded 结论；Sisyphus 负责委派、证据核验、BLOCKER 回退和阶段推进。Oracle 顾问的 consult/analysis 仍是 advisory，不授予批准。每个任务的首次正式 Review 新建 Oracle 会话；同一任务因 BLOCKER 修复进入复审时复用该任务的 Oracle 会话 ID，要求按当前状态重新取证，不得沿用旧 verdict；跨任务、范围变化或该会话不可用时新建。
-- CBM 由 Intake 负责在代码调研开始前尽早首次初始化（预判触发 + 分类修正）并故障开放；Plan/Review 的影响面自查与复查口径见下方 CBM 生命周期摘要；Finish 不调用 CBM。
+- Intake 在代码调研开始前发现已有检索能力并初始化所选工具索引；多个候选时由主 Agent 询问用户。Plan 记录 impact_estimate，Review 前重新索引并按实际 diff 复查影响面；失败记录并降级，Finish 不调用代码检索工具。
 - Review 是 Execute 后的正式审查阶段；其他阶段只做阶段内自查，不重复创建 Review/Completion Audit 门禁。
 - Review 发现 BLOCKER 时立即退回 Execute 修复；WARNING 记录后可继续；UNCERTAIN 在任何模式下都阻塞并请求用户决策；INFO 不阻塞。
 - **BLOCKER 处置由执行配置 review_loop 控制**：开启「Review 循环执行」时走自动回退闭环——把完整清单交给 Execute，完成全部 blocker 后重新 Review，Review 通过后自动进入 Finish，不得在阶段交接处等待用户再次提示，连续三轮仍未解决才建立用户阻塞边界；关闭（默认）时一次性修复全部 BLOCKER 并取得当前状态验证证据后直接进入 Finish，不重新 Review，同样不得等待用户再次提示。仅 UNCERTAIN、（循环模式下）连续三轮仍未解决的 BLOCKER、或修复持续失败触发 3 轮中断上报模板时，才建立用户阻塞边界。
@@ -66,7 +66,7 @@ Execute、Review、Finish 也各输出一次简洁、格式化的中文摘要，
 
 ### 完成边界
 
-没有新鲜、完整且覆盖验收标准的证据，不得声称完成。Review 负责正式证据审查；Finish 只接受 Review、Completion Matrix、ledger 和 evidence 均满足要求的阶段输入，只做只读交付汇总，不测试、不构建、不调用 CBM、不修改文件、不委派 subagent。`;
+没有新鲜、完整且覆盖验收标准的证据，不得声称完成。Review 负责正式证据审查；Finish 只接受 Review、Completion Matrix、ledger 和 evidence 均满足要求的阶段输入，只做只读交付汇总，不测试、不构建、不调用代码检索工具、不修改文件、不委派 subagent。`;
 
 /**
  * Code Mode 调用纪律（beta-19296 宿主实证）：

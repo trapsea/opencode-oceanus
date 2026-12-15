@@ -57,7 +57,7 @@ export const DEFAULT_MODELS: Record<AgentName, string | undefined> = {
  */
 export const WRITABLE_FILE_OPERATIONS_RULES = `**文件操作规则**：
 - ${TOOL_SOURCE_NOTE}
- - 符号与调用链检索按下方工具选择矩阵走 CBM 通道；文件定位与读取使用专用文件工具——用 glob/grep/ast_grep_search 进行发现，用 read 读取文件内容，用 edit/write/apply_patch 进行有针对性的源代码修改。
+ - 符号与调用链检索按下方工具选择矩阵选择已有能力；文件定位与读取使用专用文件工具——用 glob/grep/ast_grep_search 进行发现，用 read 读取文件内容，用 edit/write/apply_patch 进行有针对性的源代码修改。
 ${TOOL_SELECTION_MATRIX}
 - 新增或修改文件必须遵循目标项目现有的格式与语言规范，适用于代码、文档及其他文件类型；不得为了节省行数而压缩内容。
 - 使用 shell 工具执行自动化操作：git、包管理器、测试、构建、脚本、诊断及 shell 原生文件系统操作。${SHELL_OS_NOTE}
@@ -69,7 +69,7 @@ ${NO_SHELL_READ_NOTE}`;
 export const READONLY_FILE_OPERATIONS_RULES = `**文件操作规则**：
 - ${TOOL_SOURCE_NOTE}
  - 只读：检查并报告；不要修改文件。
- - 符号与调用链检索按下方工具选择矩阵走 CBM 通道；文件定位与读取使用专用文件工具——用 glob/grep/ast_grep_search 进行发现，用 read 读取文件内容。
+ - 符号与调用链检索按下方工具选择矩阵选择已有能力；文件定位与读取使用专用文件工具——用 glob/grep/ast_grep_search 进行发现，用 read 读取文件内容。
 ${TOOL_SELECTION_MATRIX}
 - 当 shell 工具最清晰时，允许用它执行不修改文件的诊断和 shell 原生检查，但不得用于修改文件。${SHELL_OS_NOTE}
 ${NO_SHELL_READ_NOTE}`;
@@ -219,13 +219,6 @@ export const READONLY_DEFAULT_PERMISSION: NonNullable<
   webfetch: 'allow',
   websearch: 'allow',
   ast_grep_search: 'allow',
-  cbm_status: 'allow',
-  cbm_index: 'deny',
-  cbm_search_graph: 'allow',
-  cbm_trace: 'allow',
-  cbm_code: 'allow',
-  cbm_query: 'allow',
-  cbm_detect_changes: 'allow',
   shell: READONLY_SHELL_PERMISSION,
   // 兼容双写：OpenCode 2.0（beta-19507+）权限键为 'shell'；'bash' 为 beta 宿主兼容保留，二者同规则。
   bash: READONLY_SHELL_PERMISSION,

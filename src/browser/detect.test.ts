@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { SpawnFn, SpawnProc } from '../cbm/process';
+import type { SpawnFn, SpawnProc } from '../runtime/process';
 import { detectAgentBrowser } from './detect';
 
 /**

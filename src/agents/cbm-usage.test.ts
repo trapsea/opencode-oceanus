@@ -8,21 +8,18 @@ import { createOracleAgent } from './oracle';
 import { createLibrarianAgent } from './librarian';
 import { createFixerAgent } from './fixer';
 import { createPrometheusAgent } from './prometheus';
-import { OCEANUS_DISCUSS_SKILL } from '../skills/oceanus-discuss';
 import { OCEANUS_INTAKE_SKILL } from '../skills/oceanus-intake';
 import { OCEANUS_REVIEW_SKILL } from '../skills/oceanus-review';
-import { CBM_LIFECYCLE, CBM_LOOKUP_ORDER_NOTE, CBM_TOOLS, cbmSection } from '../cbm/registry';
+import { CODE_LOOKUP_NOTE } from '../config/tool-matrix';
+import { OCEANUS_SKILLS } from '../skills';
 import { READONLY_FILE_OPERATIONS_RULES, WRITABLE_FILE_OPERATIONS_RULES } from '../config/constants';
 import { SISYPHUS_WORKFLOW_PROTOCOL } from './protocol';
 
-/** 注册工具名来自注册表单一来源（src/cbm/registry.ts）。 */
-const registered = CBM_TOOLS;
-
-describe('CBM-GATE-01 静态提示词契约', () => {
+describe('代码检索 静态提示词契约', () => {
   test('提示词自然语言使用中文', () => {
     expect(createSisyphusAgent().system!).not.toMatch(/You are an?\s+|You must\s+/);
   });
-  test('sisyphus prompt 声明五阶段并包含 finish', () => {
+  test('sisyphus prompt 声明六阶段并包含 finish', () => {
     const prompt = createSisyphusAgent().system!;
     expect(prompt).toMatch(/intake[\s\S]*discuss[\s\S]*plan[\s\S]*execute[\s\S]*review[\s\S]*finish/i);
   });
@@ -40,13 +37,13 @@ describe('CBM-GATE-01 静态提示词契约', () => {
   test('Oceanus 不泄漏 Sisyphus 六阶段详细契约', () => {
     const prompt = buildOceanusPrompt();
     expect(prompt).not.toContain('## Sisyphus 六阶段总契约');
-    expect(prompt).toContain('CBM 生命周期：');
+    expect(prompt).toContain(CODE_LOOKUP_NOTE);
   });
 
-  test('Sisyphus 直接完成 Intake，代码/混合任务只尝试一次并 fail-open', () => {
+  test('Sisyphus 直接完成 Intake，代码/混合任务预检能力并 fail-open', () => {
     const prompt = `${createSisyphusAgent().system!}\n${OCEANUS_INTAKE_SKILL.content}`;
     expect(prompt).toMatch(/Intake/);
-    expect(prompt).toContain('cbm_index');
+    expect(prompt).toContain('code-intelligence');
     expect(prompt).toMatch(/failure[\s\S]*超时|失败[\s\S]*超时/i);
     expect(prompt).toMatch(/fail-open/i);
     expect(prompt).toMatch(/code\/mixed|代码\/混合/);
@@ -88,51 +85,31 @@ describe('CBM-GATE-01 静态提示词契约', () => {
     expect(prompt).toMatch(/禁止|不得|must not|do not/i);
   });
 
-  test('CBM 工具均已注册，wrapper 兜底与 direct 项目确认规则存在', () => {
-    const prompts = [buildOceanusPrompt(), createSisyphusAgent().system!, OCEANUS_DISCUSS_SKILL.content, OCEANUS_REVIEW_SKILL.content];
-    for (const prompt of prompts) {
-      for (const match of prompt.matchAll(/\bcbm_[a-z_]+\b/g)) expect(registered).toContain(match[0]);
+  test('各角色按同一规则发现已有能力，不注入具体产品的调用手册', () => {
+    for (const prompt of [buildOceanusPrompt(), createSisyphusAgent().system,
+      createExplorerAgent().system, createOracleAgent().system, createLibrarianAgent().system,
+      createFixerAgent().system, createPrometheusAgent().system]) {
+      expect(prompt).toContain(CODE_LOOKUP_NOTE);
+      expect(prompt).not.toMatch(/cbm_|codebase-memory-mcp|search_graph|trace_path/);
     }
-    expect(prompts.join('\n')).toMatch(/grep/);
-    expect(prompts.join('\n')).toMatch(/read/);
-    expect(prompts.join('\n')).toContain('cbm_index');
-    expect(prompts.join('\n')).toContain('codebase-memory-mcp');
-    expect(prompts.join('\n')).toContain('root_path');
   });
 
-  test('codebase-memory-mcp 优先与 wrapper 兜底边界明确', () => {
-    const explorer = createExplorerAgent().system!;
-    expect(explorer).toContain('cbm_search_graph');
-    expect(explorer).toContain('cbm_trace(symbol, direction, depth)');
-    // direct fallback 前置与参数命名隔离
-    expect(explorer).toContain('function_name');
-    expect(explorer).toContain('list_projects');
-    expect(explorer).toContain('root_path');
-    expect(explorer).toContain('binary_missing');
-    expect(explorer).toContain('invalid_json');
-    expect(explorer).toContain('cbm_status');
-    expect(explorer).toContain('禁止');
-    expect(explorer).toContain('query=".*OrderHandler.*"');
-    expect(createOracleAgent().system).toContain('since="HEAD~1"');
-    // 注册表 librarian 段以“外部资料仍使用 websearch/webfetch”表达降级语义
-    //（原硬编码 fallback 措辞已收敛进注册表，见报告中的放宽说明）。
-    expect(createLibrarianAgent().system).toContain('websearch/webfetch');
-    expect(createFixerAgent().system).toContain('fallback');
-  });
-
-  test('角色 agent prompt 从注册表拼装 CBM 段落（单一来源）', () => {
-    expect(createExplorerAgent().system).toContain(cbmSection('explorer'));
-    expect(createOracleAgent().system).toContain(cbmSection('oracle'));
-    expect(createLibrarianAgent().system).toContain(cbmSection('librarian'));
-    expect(createFixerAgent().system).toContain(cbmSection('fixer'));
-    expect(createPrometheusAgent().system).toContain(cbmSection('prometheus'));
-  });
-
-  test('主 prompt 只保留 CBM 摘要（阶段细节由阶段 skill 自持）', () => {
-    expect(buildOceanusPrompt()).toContain(CBM_LIFECYCLE.brief);
-    const sys = createSisyphusAgent().system!;
-    expect(sys).toContain('CBM 生命周期摘要');
-    expect(sys).toContain(CBM_LIFECYCLE.brief);
+  test('多工具、无工具与不可靠索引的路由边界', () => {
+    const skills = OCEANUS_SKILLS.filter(s => s.name === 'code-intelligence');
+    expect(skills).toHaveLength(1);
+    const route = skills[0]!.content;
+    for (const term of ['codebase-memory-mcp', 'GitNexus', 'Graphify', '不广播查询',
+      '配套技能', '权限', '当前工作区', '索引过期', '权限不足',
+      '不安装', '空结果', 'grep/glob/read', '实际使用',
+      '多个候选时由主 Agent 用 question 询问用户', '恰有一个候选',
+      '初始化', 'Review 在影响面查询前', '每阶段至多触发一次', '进行中只查状态']) {
+      expect(route).toContain(term);
+    }
+    expect(route).not.toMatch(/cbm_|index_repository|trace_path|npx /);
+    for (const phase of OCEANUS_SKILLS.filter(s => s.category === 'phase')) {
+      expect(phase.content).not.toMatch(/cbm_|codebase-memory-mcp|GitNexus|Graphify/i);
+      if (phase.name !== 'oceanus-finish') expect(phase.content).toContain('code-intelligence');
+    }
   });
 
   test('agent 路由描述常驻于 Oceanus/Sisyphus prompt，不依赖调度 Skill', () => {
@@ -177,14 +154,6 @@ describe('CBM-GATE-01 静态提示词契约', () => {
     expect(prompt).not.toContain('Skill 承载阶段专属流程、调度协议与门禁细节');
   });
 
-  test('CBM 主线句单一来源：oceanus 用注册表 brief，首次初始化与 Review 刷新边界明确', () => {
-    expect(buildOceanusPrompt()).toContain(CBM_LIFECYCLE.brief);
-    expect(buildOceanusPrompt()).toContain('首次初始化');
-    const sys = createSisyphusAgent().system!;
-    expect(sys).toContain('首次初始化');
-    expect(sys).toContain('Review');
-  });
-
   test('sisyphus system 含 Plan 自查与 Oracle Review 正式职责', () => {
     const sys = createSisyphusAgent().system!;
     expect(sys).toContain('impact_estimate');
@@ -217,43 +186,23 @@ describe('方案 B 反重复契约：工具选择规则单一来源', () => {
     }
   });
 
-  test('DIRECT_MCP_POLICY 特征复述（仅当 catalog 无 + binary_missing）仅存在于 registry 定义本体', () => {
-    const offenders = collectSrc('..')
-      .filter((p) => !p.endsWith('cbm/registry.ts'))
-      .map((p) => [p, readSrc(p)] as const)
-      .filter(([, src]) => src.includes('仅当 catalog 无') && src.includes('binary_missing'));
-    expect(offenders.map(([p]) => p)).toEqual([]);
-  });
-
   test('文件操作规则不含旧的全称「优先使用专用文件工具」句，任务语言矩阵已并入', () => {
     for (const rules of [WRITABLE_FILE_OPERATIONS_RULES, READONLY_FILE_OPERATIONS_RULES]) {
       expect(rules).not.toContain('常规代码工作优先使用专用文件工具');
       expect(rules).not.toContain('代码库检查优先使用专用文件工具');
-      expect(rules).toContain('符号与调用链检索按下方工具选择矩阵走 CBM 通道');
+      expect(rules).toContain('符号与调用链检索按下方工具选择矩阵选择已有能力');
       expect(rules).toContain('找函数/类/接口/方法的定义或位置');
       expect(rules).toContain('谁调用 X');
-      expect(rules).toContain('grep（不用 CBM）');
-      // 通道语义保持 direct 优先原样（决策③）
-      expect(rules).toContain('search_graph');
-      expect(rules).toContain('cbm_search_graph');
+      expect(rules).toContain('文本 → grep');
+      expect(rules).toContain(CODE_LOOKUP_NOTE);
     }
   });
 
-  test('explorer 本地无 CBM 分支决策表已收敛到矩阵', () => {
+  test('explorer 本地无专用 分支决策表已收敛到矩阵', () => {
     const explorer = createExplorerAgent().system!;
     expect(explorer).not.toContain('**文本/正则模式**');
     expect(explorer).toContain('工具选择矩阵');
-    expect(explorer).toContain('先走矩阵的 CBM 检索行');
+    expect(explorer).toContain('先走矩阵的符号定位');
   });
 
-  test('场景/阶段文案经 CBM_LOOKUP_ORDER_NOTE 拼装，无通道顺序三要素复述', () => {
-    const offenders = collectSrc('..')
-      .filter((p) => !p.endsWith('cbm/registry.ts'))
-      .map((p) => [p, readSrc(p)] as const)
-      .filter(([, src]) => /优先 codebase-memory-mcp 原生工具/.test(src) && /确认唯一健康 project/.test(src));
-    expect(offenders.map(([p]) => p)).toEqual([]);
-    for (const content of [OCEANUS_DISCUSS_SKILL.content, OCEANUS_REVIEW_SKILL.content]) {
-      expect(content).toContain(CBM_LOOKUP_ORDER_NOTE);
-    }
-  });
 });

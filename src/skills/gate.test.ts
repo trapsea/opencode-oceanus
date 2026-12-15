@@ -208,7 +208,7 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
 
   test('Sisyphus 先做 impact_estimate 且处理缺失覆盖不足', () => {
     expect(content).toContain('impact_estimate');
-    expect(content).toContain('影响面使用 CBM/grep/read 自查');
+    expect(content).toContain('影响面使用 code-intelligence 或 grep/read 自查');
     expect(content).toContain('计划自查');
   });
 

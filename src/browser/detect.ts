@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { crossSpawn, type SpawnFn } from '../cbm/process';
+import { crossSpawn, type SpawnFn } from '../runtime/process';
 
 /**
  * agent-browser 能力探测（agent-browser skill 能力层）。

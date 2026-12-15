@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { getCacheRoot as defaultCacheRoot } from "../cbm/paths"
+import { getUpdateCacheRoot as defaultCacheRoot } from "./paths"
 import { getAutoUpdateConfig } from "../config/utils"
 import { discoverConfigEntries, type ConfigEntry } from "./config-entry"
 import { decide, queryRegistry, type UpdateDecision } from "./checker"

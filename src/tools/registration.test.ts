@@ -15,23 +15,11 @@ function mockContext(added: ToolDefinition[]): ToolingContext {
 }
 
 describe('工具注册目录', () => {
-  test('cbm_index 进入直接工具目录，避免 Code Mode catalog 中 Unknown tool', async () => {
+  test('仅注册四个核心工具，不注册 CBM 包装工具', async () => {
     const added: ToolDefinition[] = [];
-    const config = {} as PluginConfig;
-
-    await registerOceanusTools(mockContext(added), config, {
-      cbmIndexer: {
-        ensureIndexed: async () => ({ kind: 'indexed' }),
-        isIndexed: () => false,
-        isIndexing: () => false,
-        getLastOutcome: () => undefined,
-        runExclusive: (_projectPath, _workspaceRoot, fn) => fn(),
-        reset: () => {},
-      },
-    });
-
-    const tool = added.find((item) => item.name === 'cbm_index');
-    expect(tool).toBeDefined();
-    expect(tool?.options).toMatchObject({ codemode: false });
+    await registerOceanusTools(mockContext(added), {} as PluginConfig);
+    expect(added.map(tool => tool.name).sort()).toEqual([
+      'ast_grep_replace', 'ast_grep_search', 'clipboard_image', 'oceanus_config_generate',
+    ]);
   });
 });

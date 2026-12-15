@@ -4,9 +4,7 @@
  * 通过 `ctx.tool.hook("execute.before")` / `ctx.tool.hook("execute.after")` 注册，
  * 固定执行顺序（与 registerOceanusHooks 实际注册序列一致）：
  *   before: apply-patch → (loop-guard.before) → secret-read-guard → planning-write-guard
- *           → direct-mcp-write-guard → cbm-index-repeat-guard → cbm-guidance.before
  *   after:  json-error-recovery → tool-output-truncator → tool-loop-guard
- *           → cbm-guidance.after
  * （image-materializer / image-error-hint 为 session hook，独立注册。）
  *
  * 每个 Hook 独立容错：
@@ -22,12 +20,6 @@ import { APPLY_PATCH_TOOLS, createApplyPatchHook } from './apply-patch';
 import { applyJsonErrorRecovery } from './json-error-recovery';
 import { createToolOutputTruncator } from './tool-output-truncator';
 import { createToolLoopGuardHook } from './tool-loop-guard';
-import {
-  buildGrepReadHint,
-  createCbmGuidanceHook,
-  createCbmIndexRepeatGuard,
-  createDirectMcpWriteGuard,
-} from './cbm-guidance';
 import { createSecretReadGuardHook } from './secret-read-guard';
 import { createPlanningWriteGuardHook } from './planning-write-guard';
 import { registerImageMaterializer } from './image-materializer';
@@ -35,14 +27,9 @@ import { registerImageErrorHint } from './image-error-hint';
 import {
   isHookEnabled,
   getHookConfig,
-  getCodebaseMemoryConfig,
-  isCodebaseMemoryEnabled,
-  isCodebaseMemoryGuidanceEnabled,
   isOrchestratorVisionSupported,
 
 } from '../config/utils';
-import { createIndexer, type IndexerHandle, type IndexerRunCli } from '../cbm/indexer';
-import type { CbmRunDeps } from '../tools/cbm/types';
 import type { PluginConfig } from '../config/schema';
 import { resolveWorkspaceRoot, resolveWorkspaceRootOrCwd } from '../runtime/workspace';
 import type { ToolingContext } from '../runtime/types';
@@ -50,14 +37,7 @@ import type { ToolingContext } from '../runtime/types';
 /** 注册期可选依赖（日志注入，测试可传入 spy）。 */
 export interface RegisterHooksOptions {
   logger?: (message: string, meta?: Record<string, unknown>) => void;
-  /** cbm-guidance 实际执行 CLI 的函数（默认 runCbmCli，测试注入 fake）。 */
-  runCli?: IndexerRunCli;
-  /** CLI 执行依赖（spawn / resolveBinary / ensureInstalled 等）。 */
-  runDeps?: CbmRunDeps;
-  /** 自定义索引器（测试注入 stub；缺省由 createIndexer 构建）。 */
-  indexer?: IndexerHandle;
-  /** cbm-guidance 索引检查超时（毫秒）。 */
-  timeoutMs?: number;
+
 }
 
 /** 默认输出截断上限（与规格一致）。 */
@@ -70,6 +50,8 @@ function perToolLimits(config: PluginConfig): Record<string, number> {
   const out: Record<string, number> = {};
   const tools = config.tools ?? {};
   for (const name of Object.keys(tools)) {
+    // 旧配置仅用于兼容解析，不影响用户自行提供的同名工具。
+    if (name.startsWith('cbm_')) continue;
     const value = (tools as Record<string, { maxOutputBytes?: number } | undefined>)[name]
       ?.maxOutputBytes;
     if (typeof value === 'number') out[name] = value;
@@ -215,58 +197,6 @@ export async function registerOceanusHooks(
       await ctx.tool.hook('execute.after', loopGuard['tool.execute.after'] as never);
     } catch (e) {
       log('[oceanus] 注册 tool-loop-guard.after 失败', { error: messageOf(e) });
-    }
-  }
-
-  // direct MCP 写入工具始终 fail-closed；不依赖可关闭的 guidance。
-  if (isCodebaseMemoryEnabled(config)) {
-    try {
-      await ctx.tool.hook('execute.before', createDirectMcpWriteGuard() as never);
-    } catch (e) {
-      log('[oceanus] 注册 direct MCP 写入保护 hook 失败', { error: messageOf(e) });
-    }
-    // 索引重复触发 guard（cbm_index + direct index_repository 双通道，fail-closed）：
-    // 同 session/workspace 冷却窗内只放行第一次触发；同样不依赖可关闭的 guidance。
-    try {
-      await ctx.tool.hook(
-        'execute.before',
-        createCbmIndexRepeatGuard({
-          resolveRoot: (sessionID) => resolveWorkspaceRoot(ctx.session, sessionID),
-        }) as never,
-      );
-    } catch (e) {
-      log('[oceanus] 注册 cbm 索引重复触发保护 hook 失败', { error: messageOf(e) });
-    }
-  }
-
-  // ── cbm-guidance：CBM 索引健康 advisory（不拦截合法工具，fail-open） ──
-  // 同时受 hook 开关、codebaseMemory.enabled 与 codebaseMemory.guidance 约束。
-  const cbmGuidanceEnabled =
-    isHookEnabled(config, 'cbm_guidance') &&
-    isCodebaseMemoryEnabled(config) &&
-    isCodebaseMemoryGuidanceEnabled(config);
-  if (cbmGuidanceEnabled) {
-    try {
-      const cm = getCodebaseMemoryConfig(config);
-      const indexer =
-        opts.indexer ??
-        createIndexer({
-          autoIndex: cm.autoIndex,
-          binaryPath: cm.binaryPath,
-          runCli: opts.runCli,
-          runDeps: opts.runDeps,
-        });
-      const cbmGuidance = createCbmGuidanceHook({
-        indexer,
-        guidanceEnabled: true,
-        timeoutMs: opts.timeoutMs,
-        resolveRoot: (sessionID) => resolveWorkspaceRoot(ctx.session, sessionID),
-        log: (message, meta) => log(`[oceanus] ${message}`, meta),
-      });
-      await ctx.tool.hook('execute.before', cbmGuidance.before as never);
-      await ctx.tool.hook('execute.after', cbmGuidance.after as never);
-    } catch (e) {
-      log('[oceanus] 注册 cbm-guidance hook 失败', { error: messageOf(e) });
     }
   }
 

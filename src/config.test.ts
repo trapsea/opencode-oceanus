@@ -8,6 +8,15 @@ import { getAutoUpdateConfig } from './config/utils';
 import { createAgents } from './agents';
 
 describe('agent preset 配置 schema', () => {
+  test('旧 CBM 配置与其他设置共存，不导致配置解析失败', () => {
+    const parsed = PluginConfigSchema.parse({
+      codebaseMemory: { enabled: true, autoDownload: true },
+      tools: { cbm_index: { enabled: true } },
+      hooks: { cbm_guidance: { enabled: true } },
+      agents: { oracle: { steps: 25 } },
+    });
+    expect(parsed.agents?.oracle?.steps).toBe(25);
+  });
   test('V2 参数覆盖和范围校验', () => {
     const parsed = PluginConfigSchema.parse({
       agents: { oracle: { steps: 25, request: { body: { temperature: 0 } } } },

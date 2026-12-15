@@ -2,7 +2,7 @@
  * Oceanus 新增工具的 v2 注册（tooling-9-v2-wiring）。
  *
  * 通过 `ctx.tool.transform` 注册 ast_grep_search / ast_grep_replace / clipboard_image /
- * CBM 兑底工具，并按配置过滤（默认全部启用）。
+ * oceanus_config_generate。
  * - 文件编辑使用宿主原生 edit / write / apply_patch（原生 diff 渲染与模型心智）。
  * - 不引入 v1 client shim；错误一律以结构化 result 返回，不抛异常。
  */
@@ -13,9 +13,6 @@ import { CLI_LANGUAGES, type CliLanguage, type ReplaceOptions, type SearchOption
 import { isPathWithinRoot } from './ast-grep/args';
 import { buildClipboardImageTool } from './clipboard-image';
 import { buildOceanusConfigTool } from './oceanus-config';
-import { buildCbmTools } from './cbm';
-import type { IndexerHandle, IndexerRunCli } from '../cbm/indexer';
-import type { CbmRunDeps } from './cbm/types';
 import { isToolEnabled, getToolConfig } from '../config/utils';
 import type { PluginConfig } from '../config/schema';
 import { resolveWorkspaceRoot } from '../runtime/workspace';
@@ -24,14 +21,7 @@ import type { ToolContextLike, ToolDefinition, ToolResult, ToolingContext } from
 /** 注册期可选依赖（测试注入）。 */
 export interface RegisterToolsOptions {
   logger?: (message: string, meta?: Record<string, unknown>) => void;
-  /** CBM 注入（测试）：替代 runCbmCli 的 CLI 执行函数。 */
-  cbmRunCli?: IndexerRunCli;
-  /** CBM 注入（测试）：CLI 执行依赖（spawn / resolveBinary / ensureInstalled）。 */
-  cbmRunDeps?: CbmRunDeps;
-  /** CBM 注入（测试）：自定义索引器。 */
-  cbmIndexer?: IndexerHandle;
-  /** CBM 共享缓存根目录。 */
-  cbmCacheRoot?: string;
+
 }
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -211,12 +201,6 @@ const TOOL_BUILDERS: ReadonlyArray<{
  * 不会主动走该路径，prompt 引导会失效（实测复现：fixer 回退宿主原生 edit）。
  * 因此面向 subagent/orchestrator 的高频工具必须显式 `codemode: false`。
  *
- * CBM 工具（buildCbmTools，独立 draft.add 循环）默认保持 Code Mode：
- * 查询型工具以 catalog 形式提供，避免撑大每个会话的直接工具目录。
- * 但 cbm_index 是 Sisyphus Intake/Review 生命周期要求主 agent 直接触发的
- * 工具，必须进入直接工具目录，否则模型虽能在 Code Mode catalog 中看到它，
- * 仍会在普通工具调用中收到 Unknown tool。
- *
  * permission 说明：不设 options.permission，宿主以工具名作为 permission
  * action，与 config/constants.ts READONLY_DEFAULT_PERMISSION 的 key
  * （如 ast_grep_replace = deny）对齐，只读 agent 的
@@ -227,7 +211,6 @@ const DIRECT_TOOL_NAMES: ReadonlySet<string> = new Set([
   'ast_grep_replace',
   'clipboard_image',
   'oceanus_config_generate',
-  'cbm_index',
 ]);
 
 /**
@@ -241,19 +224,6 @@ export async function registerOceanusTools(
 ): Promise<unknown> {
   const log = opts.logger ?? (() => {});
   const enabled = TOOL_BUILDERS.filter(({ name }) => isToolEnabled(config, name));
-  // CBM CLI 兜底工具（CBM-09）：尊重 codebaseMemory.enabled / cliFallback 门控，
-  // 构建失败独立容错，不阻断已有工具注册。
-  let cbmTools: ReturnType<typeof buildCbmTools> = [];
-  try {
-    cbmTools = buildCbmTools(ctx, config, {
-      runCli: opts.cbmRunCli,
-      runDeps: opts.cbmRunDeps,
-      indexer: opts.cbmIndexer,
-      cacheRoot: opts.cbmCacheRoot,
-    });
-  } catch (e) {
-    log('[oceanus] CBM 工具构建失败', { error: messageOf(e) });
-  }
   return ctx.tool.transform((draft) => {
     for (const { name, build } of enabled) {
       try {
@@ -267,18 +237,6 @@ export async function registerOceanusTools(
         draft.add({ ...tool, ...(options !== undefined ? { options } : {}) });
       } catch (e) {
         log(`[oceanus] 注册工具失败: ${name}`, { error: messageOf(e) });
-      }
-    }
-    for (const tool of cbmTools) {
-      try {
-        // cbm_index 虽由 CBM builder 独立构建，也必须经过同一直接工具注入；
-        // 否则它只出现在 Code Mode catalog，Sisyphus 普通调用会收到 Unknown tool。
-        const options = DIRECT_TOOL_NAMES.has(tool.name)
-          ? { ...tool.options, codemode: false as const }
-          : tool.options;
-        draft.add({ ...tool, ...(options !== undefined ? { options } : {}) });
-      } catch (e) {
-        log(`[oceanus] 注册 CBM 工具失败: ${tool.name}`, { error: messageOf(e) });
       }
     }
   });

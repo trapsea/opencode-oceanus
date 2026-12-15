@@ -8,6 +8,7 @@ import { OPENCODE_OCEANUS_SKILL } from './opencode-oceanus';
 import { CLIPBOARD_IMAGE_OBSERVER_SKILL } from './clipboard-image-observer';
 import { AGENT_BROWSER_SKILL } from './agent-browser';
 import { BROWSER_SKILL } from './browser';
+import { CODE_INTELLIGENCE_SKILL } from './code-intelligence';
 import { OCEANUS_DEBUGGING_SKILL } from './oceanus-debugging';
 
 export type { SkillDefinition } from './types';
@@ -18,6 +19,7 @@ export type { SkillDefinition } from './types';
  */
 export const OCEANUS_SKILLS = [
   OPENCODE_OCEANUS_SKILL,
+  CODE_INTELLIGENCE_SKILL,
   OCEANUS_DEBUGGING_SKILL,
   OCEANUS_INTAKE_SKILL,
   OCEANUS_DISCUSS_SKILL,
