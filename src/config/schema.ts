@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WorkflowConfigSchema } from '../workflow/schema';
 
 // Permission 规则：允许单个 action 或 pattern→action 映射
 const PermissionActionSchema = z.enum(['ask', 'allow', 'deny']);
@@ -213,6 +214,8 @@ export const PluginConfigSchema = z
      * - true / auto（默认）：保留图片附件，同时物化并追加路径提示
      */
     orchestratorVision: z.enum(['auto', 'true', 'false']).optional(),
+    /** Sisyphus 工作流配置：特性三态开关与阶段顺序。 */
+    workflow: WorkflowConfigSchema.optional(),
   })
   .strict();
 

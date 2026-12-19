@@ -340,6 +340,11 @@ set AST_GREP_BIN=C:\path\to\ast-grep.exe       # cmd.exe
 - `disabled_tools`：禁用的工具名称数组，对工具拥有最终禁用权。
 - `disabled_hooks`：禁用的 Hook 名称数组，对 Hook 拥有最终禁用权。
 - `orchestratorVision`：主 agent 的图片附件行为：`'auto'`（默认，保留图片附件并物化兜底）、`'true'`（明确按支持视觉处理）、`'false'`（主模型不支持视觉，prompt 阶段移除图片附件）。
+- `workflow`：Sisyphus 工作流顶层配置（独立于 preset，保存后热重载 Agent 与 Skills）：
+  - `features`：`sdd` / `tdd` / `review_loop` / `browser_verify` 三态开关；缺省 `ask`（保留逐任务询问）、`on`（强制开启不询问）、`off`（关闭且从提示词移除对应规则）；`stages` 不含 `review` 时 `review_loop` 自动失效。
+  - `stages`：有序阶段数组，缺省 `intake → discuss → plan → execute → review → finish`；内置阶段可任意增删、重排，自定义阶段为 `{ "id", "name", "description?", "instructions", "output?" }`，由 Sisyphus 执行并生成 `oceanus-stage-<id>` Skill；至少保留一个阶段。
+  - 项目级 `workflow` 覆盖用户级，`features` 按字段合并，`stages` 以项目级数组整体覆盖。
+  - 运行时会把解析后的阶段顺序与特性状态注入 Sisyphus 系统提示词、启用的阶段 Skill 与 Oracle 提示词；关闭的特性同时移除对应规则段落，阶段 Skill 不硬编码第几阶段或固定前后阶段输入。
 - `tools`：按工具名深合并的结构化配置（见上方「新增工具与运行时保护」）。
 - `hooks`：按 Hook 名深合并的结构化配置（见上方「新增工具与运行时保护」）。
 - 文件编辑使用宿主原生 `edit` / `write` / `apply_patch`（原生 diff 渲染与模型通用心智）。详见 `docs/tooling-and-runtime.md`。

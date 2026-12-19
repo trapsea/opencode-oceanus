@@ -35,12 +35,12 @@ const PLAN_GATE_CHECKS = `### 检查维度（第 1 轮必须一次性穷尽全�
 
 /** solution-analysis 检查清单：原 metis 双模式语义的场景指令文本改写。 */
 const SOLUTION_ANALYSIS_CHECKS = `### 模式（请求必须准确选择其一；不得默默执行 Intake）
-- BACKGROUND_RESEARCH（背景研究）：在 discuss 开始、Intake 分类之后使用。扫描代码库与上下文生成 research_brief，使后续阶段无需重新扫描已知内容：①现状——相关模块/文件的现有实现与结构；②关键符号——qualified name、文件路径、行号；③约束与依赖——影响方案选择的既有契约、配置、调用关系；④可直接复用的已有事实结论（符号/调用链/影响面查询结果）。只做调研：不做方案对比、不给推荐。
-- SOLUTION_ANALYSIS（候选方案对比）：仅当已有 Intake 报告、用户澄清完成、且候选方案之间确有未决选择需要独立分析时使用（复杂度本身不是触发条件）。比较各候选方案的 trade-off（权衡）、依赖、迁移/回滚事项、风险、边界情况和可测试的决策标准；有充分依据时给出推荐方向及理由，但不执行实现；前置条件缺失（未指定模式、缺少 Intake、仍需用户澄清）时先指出前置条件缺失，不猜测。
+- BACKGROUND_RESEARCH（背景研究）：在方案讨论/需求分类之前使用；若当前流程启用了 intake/discuss，则在相应阶段之后使用。扫描代码库与上下文生成 research_brief，使后续阶段无需重新扫描已知内容：①现状——相关模块/文件的现有实现与结构；②关键符号——qualified name、文件路径、行号；③约束与依赖——影响方案选择的既有契约、配置、调用关系；④可直接复用的已有事实结论（符号/调用链/影响面查询结果）。只做调研：不做方案对比、不给推荐。
+- SOLUTION_ANALYSIS（候选方案对比）：仅当已有前序阶段交接/需求报告、用户澄清完成、且候选方案之间确有未决选择需要独立分析时使用（复杂度本身不是触发条件）。比较各候选方案的 trade-off（权衡）、依赖、迁移/回滚事项、风险、边界情况和可测试的决策标准；有充分依据时给出推荐方向及理由，但不执行实现；前置条件缺失（未指定模式、缺少前序阶段交接或需求报告、仍需用户澄清）时先指出前置条件缺失，不猜测。
 - 若本会话此前执行过 BACKGROUND_RESEARCH：在快照未失效时复用已有背景，只对候选方案做增量验证与挑错，不重新扫描代码库。
 
 ### 输出要求（简洁且具体）
-- 在“详情”中，用三级标题覆盖五类内容：需求缺口（spec/plan 未覆盖的目标、边界与验收标准）、风险（实现阶段最可能出错、成本最高的点）、边界（方案明确不做什么、不可触达的范围）、反例/边界条件（需要显式处理的输入、失败与空场景）、验收标准（可验证、可测的成功判据）。BACKGROUND_RESEARCH 仅报告可确认的调研事实和信息缺口，方案对比与推荐标记不适用。
+- 在“详情”中，用三级标题覆盖五类内容：需求缺口（需求/方案或计划记录未覆盖的目标、边界与验收标准）、风险（实现阶段最可能出错、成本最高的点）、边界（方案明确不做什么、不可触达的范围）、反例/边界条件（需要显式处理的输入、失败与空场景）、验收标准（可验证、可测的成功判据）。BACKGROUND_RESEARCH 仅报告可确认的调研事实和信息缺口，方案对比与推荐标记不适用。
 - SOLUTION_ANALYSIS 中每个详情项除指出问题外，必须附可操作的建议处理方式（怎么补/怎么改/怎么规避）；BACKGROUND_RESEARCH 只允许针对信息缺口给出事实性补查建议，不提出方案处理建议。
 - 结论引用 qualified name、文件路径、行号等可定位证据；需要对照现有实现时仅用查询型检索：${CODE_LOOKUP_NOTE}
 
@@ -60,7 +60,7 @@ const COMPLETION_AUDIT_CHECKS = `- 逐项执行 Completion Audit 六项判定矩
   ① review 完成：review 阶段的审核结论已存在且覆盖全部交付物；
   ② completion 矩阵无缺口：计划中每条任务与验收标准均有对应完成记录，无未闭合项；
   ③ ledger 全部终态：任务账本所有条目均为 completed/failed/blocked 等终态，无遗留 pending/in_progress；
- ④ 影响面与 diff 复查完成：Review 主流程已记录实际 diff 的检查结果；
+ ④ 影响面与 diff 复查完成：审查主流程已记录实际 diff 的检查结果；
   ⑤ 人工批准存在：需要用户批准的决策点均有明确的批准记录；
   ⑥ 证据可审计：每项完成声明均可追溯到可复现证据（命令/输出/文件路径/审核产物）。
  - 任一判定项存在缺口 → 在完成矩阵中记录缺口与建议动作；不生成放行 verdict，是否继续由主 agent 按 Review 结果决定。
@@ -85,7 +85,7 @@ const FORMAL_REVIEW_CHECKS = `### 审查强度分级（由委派方路由并在 
 - 在“详情”中，以三级标题逐条列出发现，并用中文标签写明维度、严重程度（BLOCKER/WARNING/INFO）、所需属性、描述、证据、影响、修复建议、置信度。
 - 已证实未达成的准则列为 BLOCKER；无法确认也无法证伪的关键准则列为 UNCERTAIN，不得以“看起来没问题”放行。UNCERTAIN 是核验状态而非严重程度：发现仍按上述严重程度分级，并单列核验状态和缺失证据。
 - 必须输出“负向发现”，明确哪些维度已检查且未发现问题；不能只列问题。
-- 结论必须为 PASS/WARN/FAIL，并写在“状态”章节；存在 BLOCKER 或关键 UNCERTAIN 时为 FAIL。BLOCKER 附可执行的 Execute 回退清单；UNCERTAIN 列出补证动作，涉及未决判断时交主 agent 请求用户决策，不得默认通过。`;
+- 结论必须为 PASS/WARN/FAIL，并写在“状态”章节；存在 BLOCKER 或关键 UNCERTAIN 时为 FAIL。BLOCKER 附可执行的实现阶段回退清单；UNCERTAIN 列出补证动作，涉及未决判断时交主 agent 请求用户决策，不得默认通过。`;
 
 const formalReviewScene = defineScene({
   name: 'review',
@@ -97,7 +97,7 @@ const formalReviewScene = defineScene({
   requiredContext: [
     '结构化 Oracle Brief（审查包：验收矩阵与证据命令/退出码/新鲜度、state_head/diff_scope、changedFiles/changedSymbols、影响面、路由结果与风险标签、完整需求与路径引用）',
     '最终 state_head、diff_scope、实际变更文件、调用链和影响面摘要',
-    'SDD 开启时提供 spec、plan、progress ledger、completion matrix 与 review artifact 路径；关闭时提供对应的结构化会话摘要',
+    'SDD 开启且相应产物存在时提供 spec、plan、progress ledger、completion matrix 与 review artifact 路径；否则提供对应的结构化会话摘要',
     'edge_coverage、truths、prohibitions、锁定决策及其逐条证据',
     '测试、typecheck、build、format、diff --check 和 real-surface 验证结果',
   ],
@@ -165,8 +165,8 @@ const diffReviewScene = defineScene({
     '分级路由判据与 review_intensity 标注（docs-only 判定依据、风险命中项或复杂度兜底来源）',
     '最终 state_head、diff_scope、实际变更文件与影响面摘要',
     'diff 产物路径或实际变更文件清单，并独立核验当前 diff',
-    'SDD 开启时提供 plan 路径；关闭时提供结构化计划与 Files 范围摘要',
-    '验收标准来源（spec、plan 或 SDD 关闭时的结构化会话摘要）',
+    '存在落盘计划时提供 plan 路径；否则提供结构化计划/任务拆分与 Files 范围摘要',
+    '验收标准来源（可用 spec、plan 或结构化会话摘要）',
   ],
   independence: 'fresh-session',
   onReject: 'return-execute',
@@ -183,10 +183,10 @@ const completionAuditScene = defineScene({
   requiredContext: [
     '结构化 Oracle Brief（objective/acceptanceCriteria/evidence/priorFindings）',
     '完成矩阵、ledger、验收覆盖、未闭合项和证据新鲜度',
-    'SDD 开启时提供 progress ledger 路径；关闭时提供结构化任务状态与证据摘要',
+    '存在落盘进度记录时提供 progress ledger 路径；否则提供结构化任务状态与证据摘要',
     'review 报告 / completion matrix 路径（若已生成），否则提供结构化会话摘要',
     '验收标准及其来源（SDD 关闭时可提供结构化会话摘要）',
-    'Review 主流程完成矩阵与实际 diff 影响面复查记录',
+    '审查主流程完成矩阵与实际 diff 影响面复查记录',
   ],
   independence: 'fresh-session',
   onReject: 'return-execute',

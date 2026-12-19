@@ -6,8 +6,9 @@ import type { AgentOverrideConfig, PluginConfig } from './config/schema';
 import { loadPluginConfig } from './config/loader';
 import { getAgentBrowserConfig } from './config/utils';
 import { getUpdateCacheRoot } from './update/paths';
-import { getUserPresetConfigPath, readUserConfig, resolveSessionModelRef, switchPresetOnDisk, type Preset } from './config/presets';
-import { skillsForBrowser } from './skills';
+import { getUserPresetConfigPath, resolveSessionModelRef, switchPresetOnDisk, type Preset } from './config/presets';
+import { getConfigSearchDirs } from './config/paths';
+import { buildOceanusSkills } from './skills';
 import { detectAgentBrowser, installAgentBrowser } from './browser';
 import { createCommands } from './commands';
 import { registerOceanusTools } from './tools';
@@ -192,6 +193,31 @@ export async function runSetup(
   const cleanupRunner = createCleanupRunner(report);
   let hasCleanup = false;
   let agentStageFailed = false;
+  let skillRegistration: { dispose?: () => Promise<void> } | undefined;
+
+  const applySkills = async (nextConfig: PluginConfig): Promise<void> => {
+    await skillRegistration?.dispose?.();
+    const registration = await ctx.skill.transform((draft) => {
+      for (const skill of buildOceanusSkills(nextConfig)) {
+        const info = {
+          id: skill.name,
+          name: skill.name,
+          description: skill.description,
+          slash: skill.slash ?? false,
+          autoinvoke: skill.autoinvoke ?? false,
+          // OpenCode 2.0.5 将 Skill.Info.location 重命名为必填的 path。
+          // 路径必须为绝对路径，否则宿主 schema 校验失败。
+          path: `/builtin/opencode-oceanus/${skill.name}/SKILL.md`,
+          content: skill.content,
+        };
+        // beta-18743 的官方 SkillDraft 契约使用 add/update/remove；不调用未公开
+        // 的 source()，避免特性探测把 skill 注册导向非标准分支。
+        draft.add(info);
+      }
+    }) as { dispose?: () => Promise<void> };
+    skillRegistration = registration;
+    await ctx.skill.reload();
+  };
 
   // 3-5) 各注册域是相互独立的可选阶段；失败只报告并继续后续阶段。
   await runOptionalStages([
@@ -209,25 +235,7 @@ export async function runSetup(
     {
       name: 'skills',
       run: async () => {
-        await ctx.skill.transform((draft) => {
-    for (const skill of skillsForBrowser(getAgentBrowserConfig(config).enabled)) {
-      const info = {
-        id: skill.name,
-        name: skill.name,
-        description: skill.description,
-        slash: skill.slash ?? false,
-        autoinvoke: skill.autoinvoke ?? false,
-        // OpenCode 2.0.5 将 Skill.Info.location 重命名为必填的 path。
-        // 路径必须为绝对路径，否则宿主 schema 校验失败。
-        path: `/builtin/opencode-oceanus/${skill.name}/SKILL.md`,
-        content: skill.content,
-      };
-      // beta-18743 的官方 SkillDraft 契约使用 add/update/remove；不调用未公开
-      // 的 source()，避免特性探测把 skill 注册导向非标准分支。
-      draft.add(info);
-    }
-        });
-        await ctx.skill.reload();
+        await applySkills(config);
       },
     },
     {
@@ -496,87 +504,104 @@ export async function runSetup(
     });
     hasCleanup = true;
   }
+  if (skillRegistration?.dispose) {
+    cleanupRunner.add('skills.dispose', async () => {
+      await skillRegistration?.dispose?.();
+    });
+    hasCleanup = true;
+  }
 
-  // preset 指纹监听：/preset 切换只写用户级配置（TUI 侧负责当前会话
-  // switchModel 立即生效）；这里在 server 侧检测 preset 变化并重建 agent
-  // 定义，使**后续新派生的 subagent** 立即使用新 preset 的模型，无需等待
-  // 插件 reload。运行中的 subagent 不受影响（换模型可能截断其上下文）。
-  if (!agentStageFailed && agentRefreshState.registration) {
-    const readPresetFingerprint = (): string | undefined => {
+  // 配置指纹监听：/preset 切换、配置面板修改 workflow 或 agent 覆盖时，
+  // 在 server 侧重建 Agent 与 Skills，使后续新派生的 subagent 和新阶段调用立即生效。
+  if (!agentStageFailed && (agentRefreshState.registration || skillRegistration)) {
+    const loadConfig = options.loadConfig ?? loadPluginConfig;
+    const readConfigFingerprint = (): string | undefined => {
       try {
-        const user = readUserConfig(getUserPresetConfigPath()) as {
-          preset?: string;
-          presets?: Record<string, unknown>;
-        };
-        if (typeof user.preset !== 'string') return undefined;
-        // 指纹纳入激活 preset 的完整内容：/oceanus-config 覆盖同名激活 preset
-        //（如补 prometheus、换模型）时名字不变，仅靠名字会漏触发重建。
-        return `${user.preset}\n${JSON.stringify(user.presets?.[user.preset] ?? {})}`;
+        const current = loadConfig({ directory });
+        return JSON.stringify(current);
       } catch {
         return undefined;
       }
     };
-    let presetBaseline = readPresetFingerprint();
+    let configBaseline = JSON.stringify(config);
     let applying = false;
     const applyFreshDefinitions = () => {
       if (applying) return;
       applying = true;
-      // 异步重建；失败 fail-open（指纹不变不会重试，可再次 /preset 触发）。
-      void applyAgentDefinitions(
-        ctx,
-        (options.loadConfig ?? loadPluginConfig)({ directory }),
-        agentRefreshState,
-      )
-        .catch((error) => report('preset-watcher.apply', error))
+      let nextConfig: PluginConfig;
+      try {
+        nextConfig = loadConfig({ directory });
+      } catch (error) {
+        report('config-watcher.load', error);
+        applying = false;
+        return;
+      }
+      // 异步重建；失败 fail-open（指纹不变不会重试，可再次保存配置触发）。
+      void (async () => {
+        try {
+          await applyAgentDefinitions(ctx, nextConfig, agentRefreshState);
+        } catch (error) {
+          report('config-watcher.agents', error);
+        }
+        try {
+          await applySkills(nextConfig);
+        } catch (error) {
+          report('config-watcher.skills', error);
+        }
+      })()
         .finally(() => {
           applying = false;
         });
     };
-    const comparePreset = () => {
-      const next = readPresetFingerprint();
-      if (next === undefined || next === presetBaseline) return;
-      presetBaseline = next;
+    const compareConfig = () => {
+      const next = readConfigFingerprint();
+      if (next === undefined || next === configBaseline) return;
+      configBaseline = next;
       applyFreshDefinitions();
     };
     // fs.watch 事件驱动（去抖 100ms，监听目录以规避原子写替换 inode 后
     // 失联的问题），2s 轮询兜底（watch 不可用的 FS 上仍能收敛）。
-    let presetDebounce: ReturnType<typeof setTimeout> | undefined;
-    let presetFileWatcher: ReturnType<typeof watch> | undefined;
-    try {
-      const configFilePath = getUserPresetConfigPath();
-      const configDir = path.dirname(configFilePath);
-      const configBase = path.basename(configFilePath);
-      presetFileWatcher = watch(configDir, (_event, changed) => {
-        if (!changed || changed === configBase || changed.startsWith(`.${configBase}.`)) {
-          if (presetDebounce) clearTimeout(presetDebounce);
-          presetDebounce = setTimeout(() => {
-            presetDebounce = undefined;
-            comparePreset();
+    let configDebounce: ReturnType<typeof setTimeout> | undefined;
+    const configWatchers: Array<ReturnType<typeof watch>> = [];
+    const watchDirs = new Set<string>();
+    for (const configDir of getConfigSearchDirs()) watchDirs.add(configDir);
+    if (directory) watchDirs.add(path.join(directory, '.opencode'));
+    for (const configDir of watchDirs) {
+      try {
+        const watcher = watch(configDir, (_event, changed) => {
+          const name = typeof changed === 'string' ? changed : '';
+          if (name && !/^\.?opencode-oceanus\.jsonc?$/i.test(name) && !name.includes('opencode-oceanus')) return;
+          if (configDebounce) clearTimeout(configDebounce);
+          configDebounce = setTimeout(() => {
+            configDebounce = undefined;
+            compareConfig();
           }, 100);
-        }
-      });
-      presetFileWatcher.on('error', () => {
+        });
+        watcher.on('error', () => {
+          try {
+            watcher.close();
+          } catch {
+            /* noop */
+          }
+        });
+        configWatchers.push(watcher);
+      } catch {
+        /* 目录不存在或平台不支持 fs.watch，依赖轮询兜底 */
+      }
+    }
+    const configWatcher = setInterval(compareConfig, 2000);
+    // unref 避免定时器阻塞进程退出；注册了 watcher 资源即置 hasCleanup，
+    // 使宿主卸载/重载时能释放 2s 轮询与 fs.watch（返回 cleanup 的契约保持一致）。
+    configWatcher.unref?.();
+    cleanupRunner.add('config-watcher.dispose', async () => {
+      clearInterval(configWatcher);
+      if (configDebounce) clearTimeout(configDebounce);
+      for (const watcher of configWatchers) {
         try {
-          presetFileWatcher?.close();
+          watcher.close();
         } catch {
           /* noop */
         }
-        presetFileWatcher = undefined;
-      });
-    } catch {
-      presetFileWatcher = undefined;
-    }
-    const presetWatcher = setInterval(comparePreset, 2000);
-    // unref 避免定时器阻塞进程退出；注册了 watcher 资源即置 hasCleanup，
-    // 使宿主卸载/重载时能释放 2s 轮询与 fs.watch（返回 cleanup 的契约保持一致）。
-    presetWatcher.unref?.();
-    cleanupRunner.add('preset-watcher.dispose', async () => {
-      clearInterval(presetWatcher);
-      if (presetDebounce) clearTimeout(presetDebounce);
-      try {
-        presetFileWatcher?.close();
-      } catch {
-        /* noop */
       }
     });
     hasCleanup = true;

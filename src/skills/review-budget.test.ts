@@ -23,7 +23,7 @@ describe('Review 检索 budget/fail-open contract', () => {
 
   test('Completion Audit 缺口退回 Execute 且按 evidence tier', () => {
     expect(content).toMatch(/evidence tier/i);
-    expect(content).toMatch(/缺口.*退回 execute/i);
+    expect(content).toMatch(/缺口.*退回当前流程中负责实现的先前阶段/i);
   });
 
   test('frontmatter 与 TypeScript description 各自唯一', () => {

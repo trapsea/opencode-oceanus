@@ -1,6 +1,6 @@
 # 安装指南
 
-`opencode-oceanus` 是 OpenCode v2 插件（npm 包名 `opencode-oceanus`，当前版本 1.1.0）。本文档面向两类读者：
+`opencode-oceanus` 是 OpenCode v2 插件（npm 包名 `opencode-oceanus`，当前版本 1.3.0）。本文档面向两类读者：
 
 - **人类用户**：按「安装步骤」逐节操作；
 - **AI 编码助手**（OpenCode / Claude Code / Cursor 等）：按「LLM 自动安装协议」自动解析并执行安装。
@@ -72,7 +72,7 @@ opencode --version
 npm view opencode-oceanus version
 ```
 
-预期输出：`1.1.0`（或更高）。
+预期输出：`1.3.0`（或更高）。
 
 ### STEP 3A：npm 包安装（推荐）
 
@@ -197,7 +197,7 @@ opencode
 | 项 | 命令 / 方式 | 预期 | 状态 |
 |---|---|---|---|
 | 宿主版本 | `opencode --version` | ≥ 2.0.10（实测 2.1.1） | ☐ |
-| npm 包可达 | `npm view opencode-oceanus version` | ≥ 1.1.0（路径 A/B 决策用） | ☐ |
+| npm 包可达 | `npm view opencode-oceanus version` | ≥ 1.3.0（路径 A/B 决策用） | ☐ |
 | 配置文件 | 读取 `opencode.jsonc` | 含 `plugins` 条目，语法有效 | ☐ |
 | agents 注册 | 启动 `opencode` 查看 agent 列表 | 出现 Oceanus agents | ☐ |
 | TUI sidebar | 启动 `opencode` 查看侧边栏 | Oceanus 面板（路径 C 除外） | ☐ |

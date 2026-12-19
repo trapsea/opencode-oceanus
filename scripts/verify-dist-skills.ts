@@ -57,7 +57,7 @@ const SKILL_ANCHORS: Record<
     mustNot: [],
   },
   'oceanus-finish': {
-    must: [/只读.*Review.*报告/, /不测试|不构建/, /不调用代码检索工具/, /不委派.*subagent/, /不修改文件/, /Oracle advisory|不测试|不构建/],
+    must: [/只读.*(审查|交付|证据)/, /不测试|不构建/, /不调用代码检索工具/, /不委派.*subagent/, /不修改文件/, /Oracle advisory|不测试|不构建/],
     mustNot: [],
   },
 };
@@ -153,7 +153,7 @@ async function main() {
 
     const content: string = matches[0].content ?? '';
     const next = SKILL_NAMES[SKILL_NAMES.indexOf(name) + 1];
-    const transition = content.split('## 阶段切换（仅限六阶段主流程）')[1] ?? '';
+    const transition = content.split('## 阶段切换')[1] ?? '';
     const target = transition.match(/skill\(\{ id: "([^"]+)" \}\)/)?.[1];
     if (target !== next || (next && !registeredSkills.some((s) => s.id === target))) {
       failures.push(`[${name}] 下一阶段应为 ${next ?? '结束'}，实际为 ${target ?? '无'}`);

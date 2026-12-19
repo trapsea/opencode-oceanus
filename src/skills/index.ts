@@ -10,8 +10,12 @@ import { AGENT_BROWSER_SKILL } from './agent-browser';
 import { BROWSER_SKILL } from './browser';
 import { CODE_INTELLIGENCE_SKILL } from './code-intelligence';
 import { OCEANUS_DEBUGGING_SKILL } from './oceanus-debugging';
-
-export type { SkillDefinition } from './types';
+import type { SkillDefinition } from './types';
+import type { PluginConfig } from '../config/schema';
+import { getAgentBrowserConfig } from '../config/utils';
+import { BUILTIN_STAGE_IDS, type BuiltinStageId } from '../workflow/schema';
+import { normalizeWorkflow } from '../workflow/resolve';
+import { buildCustomStageSkill, disabledWorkflowFeatures, filterWorkflowText, renderBuiltinSkill } from '../workflow/render';
 
 /**
  * Sisyphus 工作流与支持型 Skill，由插件通过 ctx.skill.transform 注入。
@@ -44,3 +48,50 @@ export function skillsForBrowser(enabled: boolean) {
       : skill,
   );
 }
+
+const BUILTIN_PHASE_SKILLS: Record<BuiltinStageId, string> = {
+  intake: 'oceanus-intake',
+  discuss: 'oceanus-discuss',
+  plan: 'oceanus-plan',
+  execute: 'oceanus-execute',
+  review: 'oceanus-review',
+  finish: 'oceanus-finish',
+};
+
+/**
+ * 按插件配置生成实际注入宿主的 Skills：
+ * - 默认工作流（未配置或全 ask + 六阶段）与旧版完全一致；
+ * - 自定义工作流按阶段列表注册/移除阶段 Skill，自定义阶段生成临时阶段 Skill；
+ * - 关闭特性时过滤对应规则文本。
+ */
+export function buildOceanusSkills(config?: PluginConfig): SkillDefinition[] {
+  const browserEnabled = getAgentBrowserConfig(config).enabled;
+  const base = skillsForBrowser(browserEnabled);
+  const workflow = normalizeWorkflow(config?.workflow);
+  if (!workflow.customized) return base;
+  const disabledFeatures = disabledWorkflowFeatures(workflow);
+  const support = base
+    .filter((skill) => skill.category !== 'phase')
+    .map((skill) => {
+      if (disabledFeatures.length === 0) return skill;
+      return {
+        ...skill,
+        description: filterWorkflowText(skill.description, workflow),
+        content: filterWorkflowText(skill.content, workflow),
+      };
+    });
+  const baseByName = new Map(base.map((skill) => [skill.name, skill]));
+  const phase: SkillDefinition[] = [];
+  for (const stage of workflow.stages) {
+    if (stage.kind === 'builtin') {
+      const skill = baseByName.get(BUILTIN_PHASE_SKILLS[stage.id])
+        ?? OCEANUS_SKILLS.find((item) => item.name === BUILTIN_PHASE_SKILLS[stage.id]);
+      if (skill) phase.push(renderBuiltinSkill(skill, stage.id, workflow));
+    } else {
+      phase.push(buildCustomStageSkill(stage, workflow));
+    }
+  }
+  return [...support, ...phase];
+}
+
+export { BUILTIN_STAGE_IDS };

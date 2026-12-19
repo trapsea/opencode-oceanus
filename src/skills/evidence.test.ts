@@ -47,7 +47,7 @@ describe('Execute evidence tier 契约', () => {
 
   test('Plan-Change 仅在需求或验收变化时回到规划', () => {
     const content = execute?.content ?? '';
-    expect(content).toMatch(/Plan-Change[\s\S]*需求或验收标准变化/);
+    expect(content).toMatch(/计划变更后[\s\S]*需求或验收标准变化/);
     expect(content).not.toMatch(/必须.*plan-gate.*OKAY/);
   });
 

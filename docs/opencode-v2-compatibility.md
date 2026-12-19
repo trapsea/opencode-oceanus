@@ -8,7 +8,7 @@
 
 | 项目 | 当前值 | 证据 |
 |---|---|---|
-| 插件包 | `opencode-oceanus@1.1.0` | `package.json:2-4` |
+| 插件包 | `opencode-oceanus@1.3.0` | `package.json:2-4` |
 | OpenCode 插件 API | `@opencode/plugin@2.1.1`，精确锁定 | `package.json`、`bun.lock` |
 | OpenCode schema | `@opencode/schema@2.1.1`，精确锁定 | `package.json`、`bun.lock` |
 | OpenCode client（类型） | `@opencode/client@2.1.1`，显式 devDependency（仅 `tui.tsx` 的 `SessionStatus` 类型消费） | `package.json`、`bun.lock` |

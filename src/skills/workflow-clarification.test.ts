@@ -74,7 +74,7 @@ describe('Sisyphus 工作流澄清契约', () => {
   test('逐个解析阶段末尾的实际调用目标，覆盖正常推进、复审和修复直通', () => {
     const names = ['intake', 'discuss', 'plan', 'execute', 'review', 'finish'];
     const transition = (name: string) =>
-      skill(`oceanus-${name}`).content.split('## 阶段切换（仅限六阶段主流程）')[1] ?? '';
+      skill(`oceanus-${name}`).content.split('## 阶段切换')[1] ?? '';
     for (const [index, name] of names.slice(0, -1).entries()) {
       const text = transition(name);
       expect(text).toContain('一行中文进度');
@@ -109,11 +109,11 @@ describe('Sisyphus 工作流澄清契约', () => {
     expect(discuss).toContain('已由用户明确批准的完整方案');
     expect(discuss).toContain('不得重复询问同一方向或总批准');
     expect(discuss).toContain('方案尚未获得明确批准时');
-    expect(discuss).toContain('不得进入 Plan 或实现');
+    expect(discuss).toContain('不得进入后续阶段或实现');
     expect(discuss).toContain('已有充分证据或不影响授权边界的项直接记录，不重复追问');
     expect(discuss).toContain('仅对无法自行解决且会改变范围、验收、方向或授权边界的新假设');
     expect(discuss).toContain('不得把笼统方案批准视为对未知不可逆操作的授权');
-    expect(plan).toContain('计划自查完成即可自动进入 execute');
+    expect(plan).toContain('计划自查完成即可自动进入当前阶段顺序中的下一阶段');
     expect(plan).toContain('未获授权的不可逆操作');
     expect(plan).toContain('已有明确有效授权则记录复用，否则操作前请求确认');
     expect(plan).toContain('humanReview: conditional');
@@ -147,12 +147,12 @@ describe('Sisyphus 工作流澄清契约', () => {
     expect(review).toContain('BLOCKER 处置（执行配置 review_loop 控制）');
     expect(review).toContain('不得等待用户再次提示');
     expect(review).toContain('全部 blocker 任务');
-    expect(review).toContain('修复后直接 Finish');
+    expect(review).toContain('修复后直接进入下一阶段');
     expect(review).toContain('review_loop: off');
     // Execute：双去向
-    expect(execute).toContain('自动重新进入 Review');
+    expect(execute).toContain('自动重新进入审查阶段');
     expect(execute).toContain('BLOCKER 清单');
-    expect(execute).toContain('不重新 Review');
+    expect(execute).toContain('不重新审查');
     // 循环上限、UNCERTAIN 全模式阻塞与 off 路径 accepted 显式映射
     expect(review).toContain('最多自动运行三轮');
     expect(system).toContain('任何模式下都阻塞');
@@ -238,7 +238,7 @@ describe('Sisyphus 工作流澄清契约', () => {
 
   test('discuss 主流程要求 Intake，允许只读调研但禁止写入 worker', () => {
     const content = skill('oceanus-discuss').content;
-    expect(content).toContain('主流程必须有 `intake_report`');
+    expect(content).toContain('若前序阶段提供了 `intake_report`');
     expect(content).toContain('只读调研');
     expect(content).toContain('写入 worker');
     expect(content).toContain('多选');

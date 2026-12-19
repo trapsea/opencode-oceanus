@@ -1,6 +1,8 @@
 import type { AgentOverrideConfig } from '../config/schema';
 import { CODE_LOOKUP_NOTE } from '../config/tool-matrix';
 import { CODEMODE_CALLING_PROTOCOL, SISYPHUS_WORKFLOW_PROTOCOL, THREE_ROUND_TEMPLATE } from './protocol';
+import { filterWorkflowPrompt, renderWorkflowProtocol } from '../workflow/render';
+import type { ResolvedWorkflow } from '../workflow/resolve';
 import { OUTPUT_LANGUAGE } from './result-contract';
 
 export type PermissionConfig = NonNullable<AgentOverrideConfig['permission']>;
@@ -244,6 +246,7 @@ export function buildCompactPromptSections(
   disabledAgents?: Set<string>,
   waitForUserEnabled = true,
   variant: PromptVariant = 'oceanus',
+  workflow?: ResolvedWorkflow,
 ): OceanusPromptSections {
   const identity = variant === 'sisyphus'
     ? '你是 Sisyphus，负责协调六阶段工程工作流并对最终交付负责。'
@@ -254,15 +257,16 @@ export function buildCompactPromptSections(
   const wait = waitForUserEnabled
     ? '需要用户澄清、选择、批准或外部手动操作时，使用 question 工具建立阻塞边界。'
     : '需要用户输入时，使用 question 工具建立阻塞边界。';
-  return {
-    role: `${identity}\n优先复用现有上下文；只有专家收益明显超过协调成本时才创建新上下文。主 agent 始终负责用户交互、关键决策、结果整合和最终验证。`,
-    agents: `${disabled}
+  const rawAgents = `${disabled}
 ${DISPATCH_PROTOCOL}
 ${CODEMODE_CALLING_PROTOCOL}
 ${THREE_ROUND_TEMPLATE}
-遇到 bug、测试失败或异常行为时加载 oceanus-debugging Skill，先完成根因调查再修复。`,
+遇到 bug、测试失败或异常行为时加载 oceanus-debugging Skill，先完成根因调查再修复。`;
+  return {
+    role: `${identity}\n优先复用现有上下文；只有专家收益明显超过协调成本时才创建新上下文。主 agent 始终负责用户交互、关键决策、结果整合和最终验证。`,
+    agents: workflow?.customized ? filterWorkflowPrompt(rawAgents, workflow) : rawAgents,
     workflow: variant === 'sisyphus'
-      ? `${SISYPHUS_WORKFLOW_PROTOCOL}\n\n${CODE_LOOKUP_NOTE}`
+      ? `${workflow ? renderWorkflowProtocol(workflow) : SISYPHUS_WORKFLOW_PROTOCOL}\n\n${CODE_LOOKUP_NOTE}`
       : `需求、验收或范围变化时返回适当阶段；没有当前证据不得声称完成。\n${CODE_LOOKUP_NOTE}`,
     communication: `${wait}\n${OUTPUT_LANGUAGE}\n直接、简洁、诚实地回答；不猜测关键事实，不重复用户请求，不用口头总结替代验证证据。`,
   };

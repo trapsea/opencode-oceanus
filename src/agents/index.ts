@@ -21,6 +21,8 @@ import {
 } from './oceanus';
 import { CHILD_BLOCKING_PROTOCOL } from './protocol';
 import { withCoreResultContract } from './result-contract';
+import { normalizeWorkflow } from '../workflow/resolve';
+import { filterWorkflowText, workflowStatusBlock } from '../workflow/render';
 
 export type { AgentDefinition } from './oceanus';
 const CHILD_BLOCKING_RULE = `\n${CHILD_BLOCKING_PROTOCOL}\n`;
@@ -135,6 +137,7 @@ export function createAgents(
   config?: PluginConfig,
 ): AgentDefinition[] {
   const disabled = getDisabledAgents(config);
+  const workflow = normalizeWorkflow(config?.workflow);
 
 
   // 1. 组装子 agent（应用配置覆盖）
@@ -144,6 +147,12 @@ export function createAgents(
       const override = getAgentOverride(config, name);
       const model = getPrimaryModelFromOverride(override);
       const agent = factory(model);
+      if (agent.system && workflow.customized) {
+        agent.system = filterWorkflowText(agent.system, workflow);
+        if (name === 'oracle') {
+          agent.system += `\n\n${workflowStatusBlock(workflow)}`;
+        }
+      }
 
        if (!override?.prompt && agent.system) agent.system += CHILD_BLOCKING_RULE;
 
@@ -183,6 +192,8 @@ export function createAgents(
       undefined,
       undefined,
       disabled,
+      true,
+      workflow,
     );
     if (sisyphusOverride) {
       applyOverrides(sisyphus, sisyphusOverride);

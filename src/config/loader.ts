@@ -143,6 +143,10 @@ export function mergePluginConfigs(
       base.codebaseMemory as Record<string, unknown> | undefined,
       override.codebaseMemory as Record<string, unknown> | undefined,
     ) as PluginConfig['codebaseMemory'],
+    workflow: deepMerge(
+      base.workflow as Record<string, unknown> | undefined,
+      override.workflow as Record<string, unknown> | undefined,
+    ) as PluginConfig['workflow'],
   };
 }
 

@@ -169,7 +169,7 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
     expect(intakeContent).toContain('frontend_scope');
     expect(intakeContent).toContain('not_asked: non-frontend');
     expect(intakeContent).toContain('not_available: disabled-by-config');
-    expect(discussContent).toContain('主流程必须有 `intake_report`');
+    expect(discussContent).toContain('若前序阶段提供了 `intake_report`');
     expect(discussContent).toContain('方案总批准');
     expect(discussContent).not.toContain('执行配置批问');
   });
@@ -211,13 +211,13 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
 
   test('Sisyphus 先做 impact_estimate 且处理缺失覆盖不足', () => {
     expect(content).toContain('impact_estimate');
-    expect(content).toContain('影响面必须先用 Intake 检索绑定与 code-intelligence 的索引工具实际查询');
+    expect(content).toContain('影响面必须先用前序阶段/会话检索绑定与 code-intelligence 的索引工具实际查询');
     expect(content).toContain('计划自查');
   });
 
   test('Plan 变化按需求与验收变化重新规划', () => {
     expect(content).toMatch(/需求或验收标准变化/);
-    expect(content).toMatch(/重新确认并修订 spec\/plan/);
+    expect(content).toMatch(/重新确认，并修订本阶段产物/);
   });
 
   test('Intake/Discuss 强制发现并询问用户歧义，不得自主决定', () => {
@@ -237,7 +237,7 @@ describe('Plan impact_estimate 与 advisory 契约', () => {
 
   test('Plan 全局约束从 spec 章节双向锚定', () => {
     expect(content).toContain('需求规格「全局约束」章节逐字复制');
-    expect(content).toContain('无该章节时先回讨论阶段补齐');
+    expect(content).toContain('无该章节时先回前序方案/需求阶段');
   });
 
   test('需求澄清包含结构化上下文、歧义评分与硬阻塞', () => {

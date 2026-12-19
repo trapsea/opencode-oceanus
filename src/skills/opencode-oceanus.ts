@@ -31,6 +31,11 @@ Oceanus 只读取自己的配置文件（JSONC，也支持 JSON）：
 - \`agents\`：按 agent 名称配置的显式覆盖。
 - \`disabled_agents\`：禁用的 agent 名称（\`oceanus\` 受保护，不能禁用）。
 - \`disabled_tools\`：禁用的工具名称数组。
+- \`workflow\`：Sisyphus 工作流配置，独立于 preset：
+  - \`features\`：\`sdd\`、\`tdd\`、\`review_loop\`、\`browser_verify\` 的三态开关 \`ask\`（缺省，逐任务询问）、\`on\`（强制开启不询问）、\`off\`（关闭且不注入相关规则）。
+  - \`stages\`：有序阶段列表；内置阶段为 \`intake\`、\`discuss\`、\`plan\`、\`execute\`、\`review\`、\`finish\`，可任意删减、重排；自定义阶段写为 \`{ "id", "name", "description?", "instructions", "output?" }\`，第一版由 Sisyphus 执行。
+  - 缺省或删除 \`workflow\` 时保持六阶段与全部 \`ask\`。项目级 \`workflow\` 会覆盖用户级同名字段。
+  - 运行时会把解析后的阶段顺序与特性状态注入 Sisyphus、阶段 Skill 与 Oracle 提示词；关闭特性时同时移除对应规则段落。
 
 ## 优先级与合并
 
