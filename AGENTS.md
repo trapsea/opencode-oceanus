@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-`opencode-oceanus` 是基于 OpenCode v2（2.0 正式版）插件 API 的 TypeScript/Bun 插件，当前包版本为 `1.3.0`。它注册 Oceanus 编排器、Sisyphus 六阶段工作流、专家 agents、内置 skills、工具、运行时 hooks、外部代码检索技能、TUI 入口和自动更新能力。依赖 `@opencode/{plugin,schema}@2.1.1`，运行期兼容 2.0.10 … 2.1.1 宿主（2.0 起宿主包族已迁 `@opencode/*` 新 scope；版本基线以 `docs/opencode-v2-compatibility.md` 为准）。
+`opencode-oceanus` 是基于 OpenCode v2（2.0 正式版）插件 API 的 TypeScript/Bun 插件，当前包版本为 `1.4.0`。它注册 Oceanus 编排器、Sisyphus 六阶段工作流、专家 agents、内置 skills、工具、运行时 hooks、外部代码检索技能、TUI 入口、OpenCode Desktop GUI 设置页（contract 1.22）和自动更新能力。依赖 `@opencode/{plugin,schema}@2.6.4`（编译基线），运行期服务端入口只使用既有 API 并兼容旧宿主（2.0.10 … 2.5.1 实测；2.0 起宿主包族已迁 `@opencode/*` 新 scope；版本基线以 `docs/opencode-v2-compatibility.md` 为准）。
 
 OpenCode 版本锁定、API 事实与验证边界集中记录在 [`docs/opencode-v2-compatibility.md`](docs/opencode-v2-compatibility.md)，变更 OpenCode 依赖或宿主 API 前必须先更新该文档。
 
@@ -10,8 +10,11 @@ OpenCode 版本锁定、API 事实与验证边界集中记录在 [`docs/opencode
 
 | 路径 | 职责 |
 |---|---|
-| `src/index.ts` | CLI 插件入口、`Plugin.define`、setup 阶段及 agent/skill/command/tool/hook 接线 |
+| `src/index.ts` | CLI 插件入口、`Plugin.define`、setup 阶段及 agent/skill/command/tool/hook/RPC 接线 |
 | `src/tui.tsx` | TUI sidebar 插件入口与会话/模型展示 |
+| `src/rpc.ts` | 桌面配置页服务端 RPC 契约（`opencode-oceanus`：snapshot/catalog/prompts/apply） |
+| `src/gui/` | 桌面配置页服务端实现：`config-core.ts`（JSONC 校验/合并/局部编辑）、`config-store.ts`（两层路径/原子写/冲突）、`rpc-service.ts`（模型变体/运行时提示词/应用） |
+| `gui/` | OpenCode Desktop GUI 插件文件夹：`plugin.toml`（contract 1.22，`capabilities=["server-rpc"]`）、`init.ts`（设置页与交互）、`config.ts`（前端纯逻辑）、`tsconfig.json` |
 | `src/agents/` | 9 个 agent 定义、工厂与编排协议 |
 | `src/skills/` | 12 个内置 skill：通用检索 `code-intelligence`、`opencode-oceanus`、6 个 Sisyphus 阶段、`oceanus-debugging`、视觉分析（`clipboard-image-observer`）与浏览器操作/验证（`browser` 统一入口、`agent-browser` CLI 手册） |
 | `src/tools/` | 4 个核心工具（`ast_grep_search` / `ast_grep_replace` / `clipboard_image` / `oceanus_config_generate`） |
@@ -50,13 +53,14 @@ OpenCode 版本锁定、API 事实与验证边界集中记录在 [`docs/opencode
 ```bash
 bun install
 bun run typecheck
+bun run typecheck:gui
 bun test
 bun run build
 bun run check:dist
 bun run check
 ```
 
-文档-only 变更至少检查相对链接、文件范围和 `bun run typecheck`；CI 对 Markdown 和 `docs/**` 有路径忽略，不能单独依赖 CI 作为文档验收证据。
+文档-only 变更至少检查相对链接、文件范围和 `bun run typecheck`；CI 对 Markdown 和 `docs/**` 有路径忽略，不能单独依赖 CI 作为文档验收证据。桌面 GUI 变更还必须运行 `bun run typecheck:gui` 与 `bun run check`；真实 OpenCode Desktop GUI 宿主端到端不要用 mock 测试或类型检查替代。
 
 ## 重要文档
 

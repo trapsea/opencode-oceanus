@@ -21,6 +21,7 @@ import { syncEntryVersion, PACKAGE_NAME, type ConfigEntry } from './update/confi
 import { hasNativePluginUpdate, updateViaHost, waitForHostVersion } from './update/host-update';
 import { resolvePluginDirectory } from './runtime/host-adapter';
 import { createCleanupRunner, createHostCleanup, runOptionalStages } from './runtime/setup-stages';
+import { registerGuiRpc, type GuiRpcContext } from './gui/rpc-service';
 
 function toPermissions(
   permission: NonNullable<AgentOverrideConfig['permission']>,
@@ -194,6 +195,7 @@ export async function runSetup(
   let hasCleanup = false;
   let agentStageFailed = false;
   let skillRegistration: { dispose?: () => Promise<void> } | undefined;
+  let guiRpcRegistration: { dispose?: () => Promise<void> | void } | null = null;
 
   const applySkills = async (nextConfig: PluginConfig): Promise<void> => {
     await skillRegistration?.dispose?.();
@@ -366,6 +368,18 @@ export async function runSetup(
     },
 
     {
+      name: 'gui-rpc',
+      run: async () => {
+        // Desktop GUI 配置页通过服务端 RPC 读取/保存配置、模型变体与运行时提示词。
+        // 旧宿主没有 ctx.rpc 时跳过（fail-open，不影响 CLI/TUI 能力）。
+        guiRpcRegistration = await registerGuiRpc(
+          ctx as unknown as GuiRpcContext,
+          ctx.location?.directory,
+        );
+      },
+    },
+
+    {
       name: 'browser',
       run: () => {
         // agent-browser 能力探测与可选自动安装（agent-browser skill 能力层）。
@@ -507,6 +521,13 @@ export async function runSetup(
   if (skillRegistration?.dispose) {
     cleanupRunner.add('skills.dispose', async () => {
       await skillRegistration?.dispose?.();
+    });
+    hasCleanup = true;
+  }
+  const rpcRegistration = guiRpcRegistration as { dispose?: () => Promise<void> | void } | null;
+  if (rpcRegistration?.dispose) {
+    cleanupRunner.add('gui-rpc.dispose', async () => {
+      await rpcRegistration.dispose?.();
     });
     hasCleanup = true;
   }

@@ -1,17 +1,17 @@
 # 安装指南
 
-`opencode-oceanus` 是 OpenCode v2 插件（npm 包名 `opencode-oceanus`，当前版本 1.3.0）。本文档面向两类读者：
+`opencode-oceanus` 是 OpenCode v2 插件（npm 包名 `opencode-oceanus`，当前版本 1.4.0）。本文档面向两类读者：
 
 - **人类用户**：按「安装步骤」逐节操作；
 - **AI 编码助手**（OpenCode / Claude Code / Cursor 等）：按「LLM 自动安装协议」自动解析并执行安装。
 
-> 事实基线：OpenCode v2（2.0 正式版，`@opencode/cli` ≥ 2.0.10），已核实至 **`opencode v2.1.1`** 宿主（插件基线 `@opencode/plugin@2.1.1` + `@opencode/schema@2.1.1`）。兼容性细节见 [`opencode-v2-compatibility.md`](opencode-v2-compatibility.md)。
+> 事实基线：OpenCode v2（2.0 正式版，`@opencode/cli` ≥ 2.0.10），服务端实测至 **`opencode v2.5.1`** 宿主（编译基线 `@opencode/plugin@2.6.4` + `@opencode/schema@2.6.4`）。OpenCode Desktop GUI 设置页需要支持 GUI 插件 contract 1.22 的 Desktop 版本。兼容性细节见 [`opencode-v2-compatibility.md`](opencode-v2-compatibility.md)。
 
 ## 环境要求
 
 | 依赖 | 要求 | 用途 | 缺失影响 |
 |---|---|---|---|
-| OpenCode CLI | ≥ 2.0.10（`@opencode/cli`；实测至 2.1.1） | 宿主 | 无法安装（v1 不兼容，`plugin` 单数字段已废弃） |
+| OpenCode CLI | ≥ 2.0.10（`@opencode/cli`；实测至 2.5.1） | 宿主 | 无法安装（v1 不兼容，`plugin` 单数字段已废弃） |
 | npm / Node.js | npm ≥ 10（随 Node 20+ 附带） | 安装宿主、解析插件包 | 无法安装 |
 | bun | ≥ 1.3（可选） | 仅路径 B 本地构建需要 | 仅影响源码安装 |
 | ast-grep CLI | 可选 | `ast_grep_search` / `ast_grep_replace` 工具 | 两工具返回诊断信息，其余功能不受影响 |
@@ -47,7 +47,7 @@ npm install -g @opencode/cli
 opencode --version
 ```
 
-预期输出 ≥ `2.0.10`（当前最新稳定为 `2.1.1`）。
+预期输出 ≥ `2.0.10`（当前最新稳定为 `2.6.4`）。
 
 **失败处理**：
 
@@ -72,7 +72,7 @@ opencode --version
 npm view opencode-oceanus version
 ```
 
-预期输出：`1.3.0`（或更高）。
+预期输出：`1.4.0`（或更高）。
 
 ### STEP 3A：npm 包安装（推荐）
 
@@ -100,10 +100,10 @@ bun run build
 **验证**：
 
 ```bash
-ls dist/index.js dist/tui.js
+ls dist/index.js dist/tui.js gui/plugin.toml
 ```
 
-预期：两个入口文件均存在（构建产物自包含，zod 已内联，仅依赖运行时提供的 `@opencode/plugin`）。
+预期：服务端与 TUI 入口文件、Desktop GUI 清单均存在（`dist` 已内联 zod 与 jsonc-parser，仅依赖运行时提供的 `@opencode/*`；`gui/` 为 Desktop 直接加载的 contract 1.22 文件夹）。
 
 **失败处理**：`bun: command not found` → 先安装 bun（`curl -fsSL https://bun.sh/install | bash`）后重试。
 
@@ -115,7 +115,7 @@ STEP 4 的 `plugins` 数组使用 dist **目录**路径（相对或绝对均可�
 }
 ```
 
-> **路径必须是目录，不能是 `dist/index.js` 单文件**——指向文件会被宿主整体跳过（agents 列表为空；beta-18721 与 2.0.3 双版本实测）。
+> **路径必须是目录，不能是 `dist/index.js` 单文件**——指向文件会被宿主整体跳过（agents 列表为空；beta-18721 与 2.0.3 双版本实测）。**注意**：`dist/` 目录只含服务端/TUI 入口，不含 `package.json` 的 GUI 导出；若需要 OpenCode Desktop 的 **Settings → Oceanus** 配置页，请改用路径 A（npm 包名）或把 `plugins` 指向包含 `package.json`、`dist/`、`gui/` 的包根目录（按官方包 `exports` 规则解析 `./gui-experimental`）。
 
 ### STEP 3C：插件目录复制（CLI-only，不推荐）
 
@@ -185,7 +185,8 @@ opencode
 
 - [ ] agent 列表 / 切换器出现 Oceanus agents：`oceanus`（默认）、`sisyphus`、`prometheus` 与 `explorer` / `librarian` / `oracle` / `designer` / `fixer` / `observer`；
 - [ ] TUI 侧边栏出现 Oceanus 面板（显示当前会话 agent 与模型信息）——路径 C 无此项；
-- [ ] `/preset` 等 slash 命令可用。
+- [ ] `/preset` 等 slash 命令可用；
+- [ ] （OpenCode Desktop，支持 GUI contract 1.22 时）`设置 → Oceanus` 出现配置页，首次启用时批准 `server-rpc` 能力；预设配置 / 独立覆盖 / 工作流三页与最终生效概览可读取并保存配置。
 
 **失败处理**：
 
@@ -196,11 +197,12 @@ opencode
 
 | 项 | 命令 / 方式 | 预期 | 状态 |
 |---|---|---|---|
-| 宿主版本 | `opencode --version` | ≥ 2.0.10（实测 2.1.1） | ☐ |
-| npm 包可达 | `npm view opencode-oceanus version` | ≥ 1.3.0（路径 A/B 决策用） | ☐ |
+| 宿主版本 | `opencode --version` | ≥ 2.0.10（实测 2.5.1） | ☐ |
+| npm 包可达 | `npm view opencode-oceanus version` | ≥ 1.4.0（路径 A/B 决策用） | ☐ |
 | 配置文件 | 读取 `opencode.jsonc` | 含 `plugins` 条目，语法有效 | ☐ |
 | agents 注册 | 启动 `opencode` 查看 agent 列表 | 出现 Oceanus agents | ☐ |
 | TUI sidebar | 启动 `opencode` 查看侧边栏 | Oceanus 面板（路径 C 除外） | ☐ |
+| Desktop GUI 设置页 | OpenCode Desktop → 设置 → Oceanus | 配置页可读取/预览保存（需 contract 1.22 与 `server-rpc`） | ☐ |
 
 ## 可选配置
 

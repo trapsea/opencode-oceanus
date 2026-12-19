@@ -1,7 +1,7 @@
 {
   "name": "opencode-oceanus",
-  "version": "1.3.0",
-  "description": "OpenCode v2 plugin that registers the Oceanus agent orchestrator and its specialist agents",
+  "version": "1.4.0",
+  "description": "OpenCode v2 plugin that registers the Oceanus agent orchestrator and specialist agents, with a Desktop GUI settings page",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -13,10 +13,12 @@
     "./tui": {
       "types": "./dist/tui.d.ts",
       "import": "./dist/tui.js"
-    }
+    },
+    "./gui-experimental": "./gui/plugin.toml"
   },
   "files": [
     "dist",
+    "gui",
     "README.md",
     "LICENSE"
   ],
@@ -28,9 +30,10 @@
     "verify:dist:auto-update": "bun scripts/verify-dist-auto-update.ts",
     "verify:dist:skills": "bun scripts/verify-dist-skills.ts",
     "check:dist": "bun run verify:dist:auto-update && bun run verify:dist:skills",
-    "check": "bun run typecheck && bun test && bun run build && bun run check:dist",
+    "check": "bun run typecheck && bun run typecheck:gui && bun test && bun run build && bun run check:dist",
     "prepublishOnly": "bun run build",
-    "dev": "bun run build"
+    "dev": "bun run build",
+    "typecheck:gui": "tsc --noEmit -p gui/tsconfig.json"
   },
   "keywords": [
     "opencode",
@@ -50,8 +53,9 @@
     "url": "https://github.com/trapsea/opencode-oceanus/issues"
   },
   "dependencies": {
-    "@opencode/plugin": "2.1.1",
-    "@opencode/schema": "2.1.1"
+    "@opencode/plugin": "2.6.4",
+    "@opencode/schema": "2.6.4",
+    "jsonc-parser": "3.3.1"
   },
   "peerDependencies": {
     "@opentui/solid": ">=0.5.10",
@@ -67,9 +71,9 @@
     }
   },
   "devDependencies": {
-    "@opencode/client": "2.1.1",
-    "@opentui/core": "^0.6.6",
-    "@opentui/solid": "^0.6.6",
+    "@opencode/client": "2.6.4",
+    "@opentui/core": "^0.9.19",
+    "@opentui/solid": "^0.9.19",
     "@types/node": "^24.0.0",
     "bun-types": "^1.3.0",
     "solid-js": "^1.9.0",

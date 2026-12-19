@@ -2,7 +2,7 @@
 
 opencode-oceanus 是面向 OpenCode **v2（2.0 正式版）** 的 AI 编码编排插件。它将 Oceanus 编排器、Sisyphus 六阶段工作流和一组职责清晰的专家 agent 集成到 OpenCode 中，帮助开发者把复杂任务拆解为可研究、可计划、可执行、可审查的工程流程。
 
-Oceanus 不只是增加一个聊天 Agent：它提供从代码侦察、外部资料研究、方案分析，到视觉设计、批量机械修改和最终 Review 的协作分工，并配套 AST 工具、剪贴板图片处理、可选代码检索、运行时保护 Hook、模型 preset 和 TUI sidebar。插件默认强调最小权限、只读调研与 fail-open 降级，让 AI 编码更适合真实项目协作。
+Oceanus 不只是增加一个聊天 Agent：它提供从代码侦察、外部资料研究、方案分析，到视觉设计、批量机械修改和最终 Review 的协作分工，并配套 AST 工具、剪贴板图片处理、可选代码检索、运行时保护 Hook、模型 preset、TUI sidebar 和 OpenCode Desktop GUI 配置页。插件默认强调最小权限、只读调研与 fail-open 降级，让 AI 编码更适合真实项目协作。
 
 > **适合谁**：希望在 OpenCode 中获得结构化任务编排、专家分工和工程安全保护的个人开发者与团队。
 
@@ -11,7 +11,7 @@ Oceanus 不只是增加一个聊天 Agent：它提供从代码侦察、外部资
 ## 快速开始
 
 ```bash
-# 1. 前置：OpenCode 2.0+（@opencode/cli ≥ 2.0.10；已实测至 2.1.1）
+# 1. 前置：OpenCode 2.0+（@opencode/cli ≥ 2.0.10；已实测至 2.5.1 服务端）
 npm install -g @opencode/cli
 ```
 
@@ -23,7 +23,7 @@ npm install -g @opencode/cli
 }
 ```
 
-启动 `opencode`，agent 列表出现 `oceanus` / `sisyphus` 等即安装成功；TUI 侧边栏会显示 Oceanus 面板。
+启动 `opencode`，agent 列表出现 `oceanus` / `sisyphus` 等即安装成功；TUI 侧边栏会显示 Oceanus 面板。OpenCode Desktop 支持 GUI 插件 contract 1.22 时，同一 `plugins` 条目会额外加载 **Settings → Oceanus** 配置页（见[OpenCode Desktop GUI 配置页](#opencode-desktop-gui-配置页)）。
 
 - 完整分步安装（含本地源码构建、插件目录复制、验证清单与故障排查）：见 [`docs/installation.md`](docs/installation.md)。
 - **让 AI 助手自动安装**：把 [`docs/installation.md`](docs/installation.md) 提供给你的 AI 编码助手（OpenCode / Claude Code / Cursor 等），文档内置「LLM 自动安装协议」，可被直接解析执行。
@@ -31,9 +31,10 @@ npm install -g @opencode/cli
 ## 兼容性
 
 - 需要 **OpenCode 2.0+**（`@opencode/cli` ≥ 2.0.10，安装：`npm install -g @opencode/cli`）
-- 依赖 `@opencode/plugin@2.1.1` + `@opencode/schema@2.1.1`（精确锁定；2.0 起包族已迁 `@opencode/*` 新 scope，旧 `@opencode-ai/*` 无 2.x 版本。已核实至 **`opencode v2.1.1`** 宿主：15 版逐版 tarball diff + 编译实证（含 `@opentui/solid@0.6.6`）+ `opencode v2.1.1` 真实服务端实测（插件 active、`features={server,tui}`、14 agent、12 skill），零必需适配——详见 `docs/opencode-v2-compatibility.md`）
-- 运行期兼容 **`opencode v2.0.10` … `v2.1.1`**：编译基线抬到 2.1.1，但只使用 2.0.x 已存在的宿主 API，所有可选能力经 `typeof`/可选链探测；同一构建产物可直接运行于新旧宿主
-- 入口为 v2 的 `Plugin.define({ id, setup })`，通过 `ctx.agent.transform` 注册 agent
+- 依赖 `@opencode/plugin@2.6.4` + `@opencode/schema@2.6.4`（精确锁定；`@opencode/client@2.6.4` 为类型 devDependency；2.0 起包族已迁 `@opencode/*` 新 scope，旧 `@opencode-ai/*` 无 2.x 版本）。服务端构建包含 `@opencode/plugin@2.6.4` 的类型与 GUI 清单基线，但运行时代码只使用既有 API，并通过 `typeof`/可选链探测可选能力
+- 服务端入口沿用对 **`opencode v2.0.10` … `v2.5.1`** 的兼容设计：历史版本实测记录见兼容性文档，1.4.0 已在隔离的 **`opencode v2.5.1`** 真实服务上实测插件 active（`features={server,tui}`）及桌面配置 RPC（snapshot/catalog/prompts/apply）；旧版宿主缺少 `ctx.rpc` 时自动跳过 GUI RPC 注册，不影响 CLI/TUI
+- **OpenCode Desktop GUI 配置页**需要支持 GUI 插件 **contract 1.22** 的 Desktop 版本；详见下方[OpenCode Desktop GUI 配置页](#opencode-desktop-gui-配置页)与 [`docs/opencode-v2-compatibility.md`](docs/opencode-v2-compatibility.md)（真实 Desktop GUI 宿主端到端仍为待复测项）
+- 入口为 v2 的 `Plugin.define({ id, setup })`，通过 `ctx.agent.transform` 注册 agent；GUI 部分通过 `package.json` 的 `./gui-experimental` 指向 `gui/plugin.toml`（官方推荐的新 GUI 文件夹格式，不再使用旧 Electron `.cjs` bundle）
 - beta-18743 API 面在 2.0.3 宿主实测零回归（注册链路 + MCP connected）；详见 [`docs/opencode-v2-compatibility.md`](docs/opencode-v2-compatibility.md)
 
 ## Agent 列表
@@ -176,6 +177,22 @@ CLI 插件和 TUI 插件使用**同一个包名/目录**。主入口 `opencode-o
 ```
 
 > CLI-only / TUI-only 插件的单独配置文件为 `cli.json`（官方 V2 文档口径，连接远程 server 时仍生效）；本插件为双入口形态，`plugins` 数组一项即可，无需单独配置。
+
+### OpenCode Desktop GUI 配置页
+
+1.4.0 起，插件包还导出 `./gui-experimental`（指向 [`gui/plugin.toml`](gui/plugin.toml)），为 **OpenCode Desktop** 提供原生设置页 **设置 → Oceanus**。无需安装 `openchamber-oceanus`，也不依赖 OpenChamber 扩展宿主；同一 `plugins: ["opencode-oceanus"]` 条目会在 Desktop 中同时加载服务端与 GUI 部分。
+
+- **打开方式**：OpenCode Desktop **设置 → Oceanus**；或在命令面板运行 **Oceanus：打开配置**；或点击 **设置 → 插件 → Oceanus 配置 → 打开配置**。
+- **前置条件**：OpenCode Desktop 支持 GUI 插件 **contract 1.22**（官方 GUI 插件文件夹格式）；`opencode-oceanus` 1.4.0+ 的服务端部分已启用并加载。GUI 只申请 `server-rpc` 能力，首次启用时按 Desktop 的插件授权提示确认；若服务端 RPC 不可用，配置页会显示错误并保留重试入口。
+- **功能**：与 `openchamber-oceanus` 对齐的三页配置与最终生效概览：
+  - **预设配置**：新建、选择、启用/取消、删除当前作用域的预设；编辑 9 个 Oceanus Agent 的模型、思考级别（实时读取当前 OpenCode 模型目录的 variants）、系统提示词与 `orchestratorPrompt`。
+  - **独立覆盖**：按 Agent 新增/编辑/整体删除当前作用域 `agents.<agent>`，优先级高于所有预设。
+  - **工作流**：编辑当前作用域顶层 `workflow`：`sdd`/`tdd`/`review_loop`/`browser_verify` 三态（每次询问/强制开启/关闭）、内置阶段任意裁剪与重排、添加/编辑自定义阶段（由 Sisyphus 执行）。
+  - **最终生效配置**：按已保存的两层配置合并展示模型、变体、提示词来源、禁用状态、合并后的工作流特性与阶段顺序；不含未保存草稿。
+  - **预览后保存**：变更先经服务端 dry-run 预览，再确认保存；保存前重新读取两层配置检测外部修改冲突。
+- **配置范围与文件规则**：用户默认 / 当前项目分别对应 `~/.config/opencode/opencode-oceanus.jsonc`（也兼容 `OPENCODE_CONFIG_DIR`/`XDG_CONFIG_HOME` 与已有 `.json`）和 `<项目>/.opencode/opencode-oceanus.jsonc`（已有 `.json` 则原位更新）。写入使用 `jsonc-parser` 局部编辑，保留注释、缩进、换行、尾逗号和未管理的字段；没有文件时首次保存才新建 `.jsonc`。项目作用域取自当前会话或 composer 的项目目录；没有项目上下文时仅可编辑用户默认配置。
+- **生效方式**：保存后服务端通过现有配置指纹监听热重载 Agent 与阶段 Skills（通常 2 秒内）；已有会话的旧提示词建议在新会话中验证。
+- **实现边界**：GUI 文件夹（`gui/init.ts`、`gui/config.ts`）只做界面与预览逻辑；文件读写、JSONC 校验/局部编辑、模型目录与运行时提示词查询由服务端 RPC `opencode-oceanus`（`snapshot` / `catalog` / `prompts` / `apply`）完成。本地开发时若要同时加载 Desktop GUI 部分，`plugins` 应指向包含 `package.json`、`dist/` 与 `gui/` 的包根目录（按官方包 `exports` 规则解析各入口），或使用已发布 npm 包；仅指向 `dist/` 目录时只能加载服务端/TUI 入口。
 
 sidebar 显示 Oceanus 标题、当前会话 agent，以及已注册 Oceanus agents 的模型信息。
 agent 未配置专用模型时显示“跟随会话”；如果模型包含 variant，也会一并显示。
@@ -431,19 +448,27 @@ Sisyphus 执行时还会为每个计划维护任务级进度 ledger：`.oceanus/
 ## 开发
 
 ```bash
-bun install       # 安装依赖
-bun run build     # 构建到 dist/（zod 已内联，产物自包含）
-bun run typecheck # 类型检查
+bun install           # 安装依赖
+bun run build         # 构建到 dist/（zod 与 jsonc-parser 已内联，产物自包含）
+bun run typecheck     # 服务端 TypeScript 类型检查
+bun run typecheck:gui # OpenCode Desktop GUI 文件夹类型检查（contract 1.22 类型）
+bun run check         # 类型检查 + GUI 类型检查 + 全部测试 + 构建 + dist 验证
 ```
 
 ## 项目结构
 
 ```
 .
-├── package.json        # npm 包定义，main 指向 dist/index.js
+├── package.json        # npm 包定义，main 指向 dist/index.js，exports["./gui-experimental"] → gui/plugin.toml
 ├── tsconfig.json
+├── gui/                # OpenCode Desktop GUI 插件文件夹（contract 1.22）
+│   ├── plugin.toml     # 清单：id/version/entry=init.ts/capabilities=["server-rpc"]
+│   ├── init.ts         # 设置页（预设/独立覆盖/工作流/最终生效概览）、编辑器与 RPC 调用
+│   ├── config.ts       # GUI 前端纯逻辑（解析、合并、预览辅助，可单测）
+│   └── tsconfig.json   # 继承 @opencode/plugin/gui-experimental/tsconfig.json
 ├── src/
-│   ├── index.ts        # v2 CLI 插件入口：Plugin.define + ctx.agent/skill/command/tool/hook 注册
+│   ├── index.ts        # v2 CLI 插件入口：Plugin.define + ctx.agent/skill/command/tool/hook/rpc 注册
+│   ├── rpc.ts          # 桌面配置页 RPC 接口定义（snapshot/catalog/prompts/apply）
 │   ├── tui.tsx         # TUI sidebar 插件入口（exports["./tui"]）与会话/模型展示
 │   ├── agents/         # 各 agent 定义（oceanus / sisyphus / prometheus + 6 个子 agent）
 │   ├── skills/         # sisyphus 六个阶段与支持型 skill（插件注入，安装无需拷贝）
@@ -451,6 +476,7 @@ bun run typecheck # 类型检查
 │   ├── hooks/          # 运行时保护 Hook（apply-patch / json-error-recovery / tool-output-truncator / tool-loop-guard / secret-read-guard / planning-write-guard / image 处理）
 │   ├── config/         # jsonc 配置加载与 schema（paths / loader / schema / utils / constants / presets / vendor-blueprints / tool-matrix）
 │   ├── commands/       # 插件命令（/preset、/git-commit、/ai-ratio、/oceanus-config）
+│   ├── gui/            # 桌面配置页服务端 RPC：config-core（校验/局部编辑）、config-store（磁盘/冲突）、rpc-service（模型/提示词/应用）
 │   ├── review/         # Oracle 审查场景注册表与 graded 协议（scenes / protocol）
 │   ├── runtime/        # 宿主桥接、setup 阶段编排、workspace 解析与会话能力契约
 │   ├── smoke/          # ast-grep CLI 探测与 setup 接线 smoke

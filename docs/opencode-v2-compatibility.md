@@ -8,18 +8,31 @@
 
 | 项目 | 当前值 | 证据 |
 |---|---|---|
-| 插件包 | `opencode-oceanus@1.3.0` | `package.json:2-4` |
-| OpenCode 插件 API | `@opencode/plugin@2.1.1`，精确锁定 | `package.json`、`bun.lock` |
-| OpenCode schema | `@opencode/schema@2.1.1`，精确锁定 | `package.json`、`bun.lock` |
-| OpenCode client（类型） | `@opencode/client@2.1.1`，显式 devDependency（仅 `tui.tsx` 的 `SessionStatus` 类型消费） | `package.json`、`bun.lock` |
-| 正式版包族 | `@opencode/{plugin,schema}@2.1.1` 已核实（npm `latest=2.1.1`，2026-10-20 发布；2.1.0 → 2.1.1 dist 逐字节全等）。本机宿主为 **`opencode v2.1.1`**，以 `dist` 目录加载插件：`/api/plugin` → `opencode-oceanus` active、`features={server:true,tui:true}`、`source.type=local`；`/api/agent` 14、`/api/skill` 12、`/api/plugin` 共 90（89 builtin + 1 local）。旧 `@opencode-ai/*` 仍是 v1 线；CLI bin 双名 `opencode`（主）+ `opencode2`（别名）。 | npm tarball 与 npm registry `time`/`dist-tags`，详见 [`../opencode2/versions/changelog.md`](../opencode2/versions/changelog.md) 2.0.18 → 2.1.1 条目与下方 2.0.18 → 2.1.1 审查 |
-| 实测宿主 | `@opencode/cli@2.0.5`：升级前发布包在 `skill.transform` 报 `SchemaError: Missing key at ["path"]`，宿主将插件标为 `failed`；修复后在隔离 Host 加载本仓库 `dist`，`/api/plugin` 返回 `opencode-oceanus: active`（server+tui），`/api/skill` 返回全部 10 个 Oceanus skills，均有 `path`。 | `~/.local/share/opencode/log/opencode.log`、隔离 `opencode serve` + `/api/{plugin,skill}`（2026-09-17） |
+| 插件包 | `opencode-oceanus@1.4.0` | `package.json:2-4` |
+| OpenCode 插件 API | `@opencode/plugin@2.6.4`，精确锁定（编译基线；含 GUI contract 1.22 类型与 RPC 类型） | `package.json`、`bun.lock` |
+| OpenCode schema | `@opencode/schema@2.6.4`，精确锁定 | `package.json`、`bun.lock` |
+| OpenCode client（类型） | `@opencode/client@2.6.4`，显式 devDependency（`tui.tsx` 的 `SessionStatus` 类型消费） | `package.json`、`bun.lock` |
+| 正式版包族 | npm `latest` 已核实为 `@opencode/{plugin,schema,client}@2.6.4`；本机服务端实测宿主为 **`opencode v2.5.1`**（隔离 `serve`，以 `dist` 目录加载插件：`/api/plugin` → `opencode-oceanus` active、`features={server:true,tui:true}`；RPC 实测见下） | npm registry / tarball；隔离 `opencode serve`（2026-12-19） |
+| 桌面 GUI 宿主 | **OpenCode Desktop GUI 插件 contract 1.22**（`./gui-experimental` → `gui/plugin.toml` 文件夹格式；能力仅 `server-rpc`） | `@opencode/plugin@2.6.4` 的 `gui-experimental/plugin.schema.json` 与官方 GUI 插件文档；真实 Desktop 宿主端到端仍待复测 |
+| 实测宿主 | `@opencode/cli@2.0.5`：升级前发布包在 `skill.transform` 报 `SchemaError: Missing key at ["path"]`，宿主将插件标为 `failed`；修复后在隔离 Host 加载本仓库 `dist`，`/api/plugin` 返回 `opencode-oceanus: active`（server+tui），`/api/skill` 返回全部 10 个 Oceanus skills，均有 `path`。`opencode v2.5.1` 另实测插件 active 与桌面配置 RPC（见下）。 | `~/.local/share/opencode/log/opencode.log`、隔离 `opencode serve` + `/api/{plugin,skill,rpc}`（2026-09-17、2026-12-19） |
 | 2.0.3 → 2.0.5 类型面差异（对本插件） | `Skill.Info.location` → 必填 `path`【本插件受影响，已迁移】；`catalog` 拆为 `provider`/`model`、`Session.rename` → `update`、`Vcs.branches` → `Vcs.branch.list`、`PermissionDomain.rules` 移除、`websocket` → `transport`。其余均未被本插件消费。 | plugin/schema 2.0.3/2.0.5 tarball 全量 diff，见 [`../opencode2/versions/changelog.md`](../opencode2/versions/changelog.md) |
-| 可选 peer | `@opentui/solid >=0.5.10`、`solid-js >=1.9.0`、`zod ^4.0.0`；前两者 optional | `package.json`（peer 下限保持 `>=0.5.10` 以兼容 2.0.x 宿主；2.1.x 宿主自带 `@opentui/* >=0.6.6`，满足该范围。devDep 已抬至 `^0.6.6` 用于编译实证；`@opentui/core@^0.6.6` 亦为显式 devDependency，仅 `ColorInput` 类型消费） |
-| 构建目标 | Bun build，Node/ESM；OpenCode plugin、schema、OpenTUI 和 Solid 外部化 | `package.json:25` |
-| 入口 | CLI `dist/index.js`，TUI `dist/tui.js` | `package.json:6-16` |
+| 可选 peer | `@opentui/solid >=0.5.10`、`solid-js >=1.9.0`、`zod ^4.0.0`；前两者 optional。devDep 已随编译基线抬至 `@opentui/{core,solid}@^0.9.19`（类型编译用，运行期由宿主提供） | `package.json` |
+| 构建目标 | Bun build，Node/ESM；OpenCode plugin、schema、OpenTUI 和 Solid 外部化；`jsonc-parser` 以 ESM 入口打包内联（避免 UMD 动态 require 在单文件产物中缺失） | `package.json` build 脚本、`src/gui/config-core.ts` |
+| 入口 | 服务端 CLI `dist/index.js`，TUI `dist/tui.js`，Desktop GUI `gui/plugin.toml`（`exports["./gui-experimental"]`） | `package.json` exports、`gui/plugin.toml` |
 
 锁定版本不是宿主版本号映射。升级时应同时检查 `package.json`、`bun.lock`、安装后的类型声明和真实 OpenCode Host，而不是只替换 beta 编号；**升 2.0 正式版需整体迁 `@opencode/*` 新 scope**（包坐标 + import 路径）。
+
+## 1.3.0 → 1.4.0：OpenCode Desktop GUI 与 2.6.4 基线（2026-12-19）
+
+- **新增 OpenCode Desktop GUI 配置页**：`package.json` 增加 `exports["./gui-experimental"] = "./gui/plugin.toml"`、`files` 加入 `gui/`；`gui/plugin.toml` 使用官方新文件夹格式（`contract = "1.22"`、`entry = "init.ts"`、`capabilities = ["server-rpc"]`），不再使用已弃用的旧 Electron `.cjs` GUI bundle。
+- **GUI 与服务端协作**：GUI 文件夹（`gui/init.ts`、`gui/config.ts`）通过 `Server.RpcAsync` 调用服务端插件 RPC（id `opencode-oceanus`，方法 `snapshot` / `catalog` / `prompts` / `apply`）；服务端 RPC 实现位于 `src/rpc.ts`、`src/gui/{config-core,config-store,rpc-service}.ts`。`src/index.ts` 新增可选 `gui-rpc` setup 阶段，仅在宿主存在 `ctx.rpc.register` 时注册并在 cleanup 时释放；旧宿主没有 `ctx.rpc` 时 fail-open 跳过，不影响 CLI/TUI。
+- **JSONC 与预览/冲突语义**：`src/gui/config-core.ts` 复用 openchamber-oceanus 的字段语义、JSONC 局部编辑、预制/独立覆盖/工作流校验与 `assertFresh` 冲突检测；`config-store.ts` 以原子临时文件 + rename 写入、保留既有权限；`apply` 支持 `dryRun` 预览与真实保存。GUI 端不直接读写文件，因此不需要 `workspace-write` 或 `process` 能力。
+- **模型变体与运行时提示词**：`catalog` 调用服务端 `ctx.model.list()`（过滤非 `chat` 模型，返回 `provider/model` 与 variants），`prompts` 调用服务端 `ctx.agent.list()` 返回 Oceanus 角色的当前 `system`；GUI 在打开模型/提示词页签时懒加载，失败时保留手动值并显示错误。
+- **真实服务端 RPC 实证（`opencode v2.5.1`，隔离 `XDG_*` + `OPENCODE_SERVER_PASSWORD`）**：在临时项目 `/tmp/.../project` 与全局 `opencode.jsonc` 指向本仓库 `dist` 后，创建会话触发惰性加载完成，`/api/plugin?location[directory]=...` 返回 `opencode-oceanus` `state.status="active"`、`features={server:true,tui:true}`（共 109 条 inventory）；经真实 HTTP 调用 `POST /api/rpc/opencode-oceanus/{snapshot,catalog,prompts,apply}` 均返回 `{"output":{"ok":true,...}}`：`snapshot` 返回用户（含注释文本）与项目两层配置；`catalog` 返回当前模型目录与 variants；`prompts` 返回 `oceanus`/`oracle` 等当前 system 文本；`apply` 实际写入项目配置并保留注释（dryRun 不改文件）。另确认：没有 location 路由时 RPC 返回 `rpc.unavailable`，因此 GUI 在无项目目录时会显示错误提示（需打开项目会话）。
+- **构建修正**：`jsonc-parser` 的 UMD 入口被 Bun 打包后遗留 `require("./impl/format")`（真实宿主加载报 `Cannot find module './impl/format'`）；改为导入 `jsonc-parser/lib/esm/main.js` 后单文件产物完整自包含，`verify:dist:*` 通过。
+- **验证**：`bun run check` 通过（`tsc --noEmit`、`tsc --noEmit -p gui/tsconfig.json`、732 项 `bun test` 含新增 GUI/服务端/清单测试、`bun run build`、`verify:dist:auto-update`、`verify:dist:skills`）。此外通过模拟宿主执行 `gui/init.ts`（mock `@opencode/plugin`/`@opencode/ui` + 真实服务端 RPC handlers）覆盖加载、作用域切换、独立覆盖模型/变体/提示词预览保存、工作流特性/阶段/自定义阶段保存、预设新建/激活/删除与最终生效概览。
+- **未验证/边界**：真实 OpenCode Desktop GUI 宿主（contract 1.22）加载 `gui/plugin.toml`、实际窗口渲染与交互未在本机复测；`@opencode/*@2.6.4` 对应新宿主上的 `opencode` 服务端运行也未复测（本机真实服务端为 2.5.1）。因此 GUI 部分不得表述为“真实 Desktop 已验证”；后续升级桌面端时应按 `opencode-desktop --plugin-index` / Settings → Extensions → Plugins 与设置页人工验收补证。
+- **兼容策略**：服务端编译基线抬到 `@opencode/{plugin,schema}@2.6.4`，但运行期只使用旧宿主也存在的 API，新增能力（`ctx.rpc`、`ctx.model.list`、`ctx.agent.list`）全部经 `typeof` 检测；GUI 部分明确要求 Desktop contract 1.22 与同版本服务端插件（RPC 不可用时给出可操作错误）。
 
 ## 2.0.18 → 2.1.1 兼容性审查（2026-10-21）
 

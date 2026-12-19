@@ -1,0 +1,11 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "opencode-oceanus"
+name = "Oceanus"
+version = "1.4.0"
+contract = "1.22"
+description = "配置 Oceanus Agent 模型、思考级别、提示词与 Sisyphus 工作流"
+entry = "init.ts"
+capabilities = ["server-rpc"]
+authors = ["trapsea"]
+homepage = "https://github.com/trapsea/opencode-oceanus"
+license = "MIT"
