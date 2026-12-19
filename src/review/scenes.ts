@@ -40,7 +40,7 @@ const SOLUTION_ANALYSIS_CHECKS = `### 模式（请求必须准确选择其一；
 - 若本会话此前执行过 BACKGROUND_RESEARCH：在快照未失效时复用已有背景，只对候选方案做增量验证与挑错，不重新扫描代码库。
 
 ### 输出要求（简洁且具体）
-- 在统一 Markdown 结果外壳的“详情”中，用三级标题覆盖五类内容：需求缺口（spec/plan 未覆盖的目标、边界与验收标准）、风险（实现阶段最可能出错、成本最高的点）、边界（方案明确不做什么、不可触达的范围）、反例/边界条件（需要显式处理的输入、失败与空场景）、验收标准（可验证、可测的成功判据）。BACKGROUND_RESEARCH 仅报告可确认的调研事实和信息缺口，方案对比与推荐标记不适用。
+- 在“详情”中，用三级标题覆盖五类内容：需求缺口（spec/plan 未覆盖的目标、边界与验收标准）、风险（实现阶段最可能出错、成本最高的点）、边界（方案明确不做什么、不可触达的范围）、反例/边界条件（需要显式处理的输入、失败与空场景）、验收标准（可验证、可测的成功判据）。BACKGROUND_RESEARCH 仅报告可确认的调研事实和信息缺口，方案对比与推荐标记不适用。
 - SOLUTION_ANALYSIS 中每个详情项除指出问题外，必须附可操作的建议处理方式（怎么补/怎么改/怎么规避）；BACKGROUND_RESEARCH 只允许针对信息缺口给出事实性补查建议，不提出方案处理建议。
 - 结论引用 qualified name、文件路径、行号等可定位证据；需要对照现有实现时仅用查询型检索：${CODE_LOOKUP_NOTE}
 
@@ -53,7 +53,7 @@ const DIFF_REVIEW_CHECKS = `- 轻量定位（review_intensity: light，docs-only
 - 范围核对：对照计划声明的 Files 逐项检查最终 diff；范围外变更（计划未声明、且不属于声明文件必要伴随改动的文件）判 FAIL 并列出文件与位置；计划声明但未落实的变更为缺口，需明确说明。
 - 验收证据映射：将每条验收标准映射到可审计证据（命令及输出、测试结果、构建产物、文件引用）。已证实验收未达成为 BLOCKER；无法确认也无法证伪的关键验收项为 UNCERTAIN；仅不影响验收的补充证据缺口为 WARNING。
 - 回归与测试缺口：对照计划目标与被改动符号的调用语义，发现的行为回归与缺失的测试按严重度分级列出（BLOCKER=已证实的行为回归或验收未达成；WARNING=不影响验收的覆盖增强建议），关键验收无法确认时标记 UNCERTAIN；每条附证据与修复建议。
-- 结论分级：PASS=范围与证据齐全；WARN=只有不影响验收的 WARNING；FAIL=存在 BLOCKER 或 UNCERTAIN。UNCERTAIN 必须明确标注并阻塞：可补证据的列出补证动作，涉及未决判断的交主 agent 请求用户决策，不得把它默认为已验证。将 PASS/WARN/FAIL 写在统一 Markdown 结果外壳的“状态”章节，随后给出依据。`;
+- 结论分级：PASS=范围与证据齐全；WARN=只有不影响验收的 WARNING；FAIL=存在 BLOCKER 或 UNCERTAIN。UNCERTAIN 必须明确标注并阻塞：可补证据的列出补证动作，涉及未决判断的交主 agent 请求用户决策，不得把它默认为已验证。将 PASS/WARN/FAIL 写在“状态”章节，随后给出依据。`;
 
 /** completion-audit 检查清单：Completion Audit 六项判定矩阵门禁。 */
 const COMPLETION_AUDIT_CHECKS = `- 逐项执行 Completion Audit 六项判定矩阵，每项给出结论与证据（具体文件/条目引用）：
@@ -66,11 +66,11 @@ const COMPLETION_AUDIT_CHECKS = `- 逐项执行 Completion Audit 六项判定矩
  - 任一判定项存在缺口 → 在完成矩阵中记录缺口与建议动作；不生成放行 verdict，是否继续由主 agent 按 Review 结果决定。
   - 不得伪造完成：证据缺失即缺口；不把口头声明、mock、skip 或降级结果记为已验证完成，验证不了的项目一律按缺口处理。`;
 
-/** review 正式场景：由 Oracle 独立执行全量交付审查（standard/architecture 全量；trivial 按 scoped 维度映射）。 */
-const FORMAL_REVIEW_CHECKS = `### 全量审查维度（standard/architecture 全量执行；trivial 按 scoped 映射）
-### 审查强度分级（由委派方路由并在 Brief 标注 review_intensity）
-- full（standard/architecture 默认）：本清单 9 维全量执行，不得因某维度未在需求中明确提及而跳过。
-- scoped（intake complexity=trivial 时）：需求与计划、正确性与回归、验证与证据三维必查；边界/安全/性能/可靠性/兼容性/可维护性按 diff 实际触及面映射——触及才深查，未触及维度在“负向发现”中单行说明“未触及”及变更依据，不得静默省略。
+/** review 正式场景：由 Oracle 执行独立分级交付审查（audit 证据审计为默认；full 9 维全量；docs-only 走 diff-review 轻量）。 */
+const FORMAL_REVIEW_CHECKS = `### 审查强度分级（由委派方路由并在 Brief 标注 review_intensity）
+- audit（默认档：低风险代码改动且机械证据齐全，含原 trivial）：以审查包逐条核对验收矩阵——证据是否对应当前 state_head/diff_scope、命令与退出码是否真实覆盖准则、有无自相矛盾、范围外改动或未覆盖准则；按风险标签抽查源码/证据，仅在证据缺失、可疑或高风险处重跑单条命令。不重复执行主流程已完成且新鲜的测试、构建、格式与影响面查询，也不通读全部背景文档。需求与计划、正确性与回归、验证与证据三维必查；边界/安全/性能/可靠性/兼容性/可维护性按 diff 实际触及面映射——触及才深查，未触及维度在“负向发现”中单行说明“未触及”及变更依据，不得静默省略。
+- full（命中高风险项、intake complexity=architecture，或判据缺失/不可判定）：本清单 9 维全量执行，不得因某维度未在需求中明确提及而跳过。
+### 全量审查维度（full 档执行；audit 档按上款映射）
 - 需求与计划：逐条核对 requirements、acceptance criteria、non-goals、锁定决策与最终行为；识别需求遗漏、范围漂移和未授权改动。
 - 正确性与回归：检查主路径、调用链、状态转换、错误传播、并发/异步语义、幂等性、兼容性和现有调用方回归。
 - 边界与异常：检查空值、缺失值、类型错误、非法输入、极值、超大规模、重复请求、乱序、超时、取消、重试、部分失败、资源耗尽和恢复路径；每个边界必须有证据或明确标记缺口。
@@ -82,10 +82,10 @@ const FORMAL_REVIEW_CHECKS = `### 全量审查维度（standard/architecture 全
 - 验证与证据：检查测试、typecheck、build、format、diff --check、真实运行表面及完成矩阵；证据必须绑定当前 state_head、diff_scope、命令、退出码、时间和覆盖准则。
 
 ### 输出要求
-- 在统一 Markdown 结果外壳的“详情”中，以三级标题逐条列出发现，并用中文标签写明维度、严重程度（BLOCKER/WARNING/INFO）、所需属性、描述、证据、影响、修复建议、置信度。
+- 在“详情”中，以三级标题逐条列出发现，并用中文标签写明维度、严重程度（BLOCKER/WARNING/INFO）、所需属性、描述、证据、影响、修复建议、置信度。
 - 已证实未达成的准则列为 BLOCKER；无法确认也无法证伪的关键准则列为 UNCERTAIN，不得以“看起来没问题”放行。UNCERTAIN 是核验状态而非严重程度：发现仍按上述严重程度分级，并单列核验状态和缺失证据。
 - 必须输出“负向发现”，明确哪些维度已检查且未发现问题；不能只列问题。
-- 结论必须为 PASS/WARN/FAIL，并写在统一 Markdown 结果外壳的“状态”章节；存在 BLOCKER 或关键 UNCERTAIN 时为 FAIL。BLOCKER 附可执行的 Execute 回退清单；UNCERTAIN 列出补证动作，涉及未决判断时交主 agent 请求用户决策，不得默认通过。`;
+- 结论必须为 PASS/WARN/FAIL，并写在“状态”章节；存在 BLOCKER 或关键 UNCERTAIN 时为 FAIL。BLOCKER 附可执行的 Execute 回退清单；UNCERTAIN 列出补证动作，涉及未决判断时交主 agent 请求用户决策，不得默认通过。`;
 
 const formalReviewScene = defineScene({
   name: 'review',
@@ -95,7 +95,7 @@ const formalReviewScene = defineScene({
   contract: 'graded',
   checks: FORMAL_REVIEW_CHECKS,
   requiredContext: [
-    '结构化 Oracle Brief（完整需求、当前状态、changedFiles/changedSymbols、影响面、证据与新鲜度）',
+    '结构化 Oracle Brief（审查包：验收矩阵与证据命令/退出码/新鲜度、state_head/diff_scope、changedFiles/changedSymbols、影响面、路由结果与风险标签、完整需求与路径引用）',
     '最终 state_head、diff_scope、实际变更文件、调用链和影响面摘要',
     'SDD 开启时提供 spec、plan、progress ledger、completion matrix 与 review artifact 路径；关闭时提供对应的结构化会话摘要',
     'edge_coverage、truths、prohibitions、锁定决策及其逐条证据',
@@ -108,9 +108,9 @@ const formalReviewScene = defineScene({
 
 /** visual-acceptance 检查清单：L5 取证 diff 视觉验收。 */
 const VISUAL_ACCEPTANCE_CHECKS = `- L5 取证 diff：以设计基准图为基准，与待验图片逐区域比对；输入为基准图路径 + 对比图路径 + 契约项清单（布局、间距、层级、动效、颜色、文案等逐项）。
-- 在统一 Markdown 结果外壳的“详情”中，用 Markdown 表格列出逐项比对：每个契约项给出 PASS/FAIL、证据（两图中的位置描述）与偏差描述；末尾总结 FAIL 数并给出总结论。
+- 在“详情”中，用 Markdown 表格列出逐项比对：每个契约项给出 PASS/FAIL、证据（两图中的位置描述）与偏差描述；末尾总结 FAIL 数并给出总结论。
 - 偏差分级：FAIL=验收级偏差（布局错位、结构缺失、明显颜色/层级偏差等影响验收的偏差）；WARN=轻微偏差（token 级近似、细节差异，不影响验收）。严重级排序参考：布局错位 > 颜色偏差 > 文案差异 > 细节。
-- 将结论词 PASS/WARN/FAIL 写在统一 Markdown 结果外壳的“状态”章节。
+- 将结论词 PASS/WARN/FAIL 写在“状态”章节。
 - 只报告实际可见的差异，不捏造未见过的内容；不确定的区域明确标注不确定，不以猜测替代观察。`;
 
 const planGateScene = defineScene({
@@ -162,7 +162,7 @@ const diffReviewScene = defineScene({
   checks: DIFF_REVIEW_CHECKS,
   requiredContext: [
     '结构化 Oracle Brief（objective/currentState/changedFiles/impact/evidenceFreshness）',
-    '分级路由判据与 review_intensity 标注（docs-only 判定依据或 trivial 复杂度来源）',
+    '分级路由判据与 review_intensity 标注（docs-only 判定依据、风险命中项或复杂度兜底来源）',
     '最终 state_head、diff_scope、实际变更文件与影响面摘要',
     'diff 产物路径或实际变更文件清单，并独立核验当前 diff',
     'SDD 开启时提供 plan 路径；关闭时提供结构化计划与 Files 范围摘要',

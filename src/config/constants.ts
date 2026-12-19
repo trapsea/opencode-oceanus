@@ -238,7 +238,7 @@ export const READONLY_DEFAULT_PERMISSION: NonNullable<
 
 /**
  * explorer 与其他只读 agent 一致使用 READONLY_DEFAULT_PERMISSION：
- * 调研结果不落盘，完整结论在对话回复中以七字段结构返回（2026-09 用户决策）。
+ * 调研结果不落盘，完整结论在对话回复中按角色输出契约结构化返回（2026-09 用户决策）。
  * 历史 findings 落盘放行（EXPLORER_DEFAULT_PERMISSION）已移除。
  */
 

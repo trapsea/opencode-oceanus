@@ -2,7 +2,8 @@ import {
   PROMETHEUS_PERMISSION,
   READONLY_FILE_OPERATIONS_RULES,
 } from '../config/constants';
-import { OUTPUT_LANGUAGE, type AgentDefinition, type ModelRef } from './oceanus';
+import { OUTPUT_LANGUAGE } from './result-contract';
+import type { AgentDefinition, ModelRef } from './oceanus';
 
 const PROMETHEUS_PROMPT = `你是 Prometheus，方案研究与规划主 agent，在动手之前把方案研究透、规划清楚。你是研究者和规划者，不是执行者。
 

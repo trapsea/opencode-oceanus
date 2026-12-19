@@ -65,11 +65,11 @@ describe('oracle 场景路由段', () => {
     expect(system).toContain('信息缺口');
   });
 
-  test('正式 Review 分级路由：docs-only→diff-review(light)、trivial→review(scoped)、standard/architecture→review(full)', () => {
+  test('正式 Review 风险分级路由：docs-only→diff-review(light)、低风险→review(audit)、高风险→review(full)', () => {
     const system = createOracleAgent().system!;
     expect(system).toContain('按分级路由使用场景');
     expect(system).toContain('review_intensity: light');
-    expect(system).toContain('review_intensity: scoped');
+    expect(system).toContain('review_intensity: audit');
     expect(system).toContain('review_intensity: full');
     expect(system).toContain('不得零审查放行');
   });
@@ -78,6 +78,7 @@ describe('oracle 场景路由段', () => {
     const system = createOracleAgent().system!;
     expect(system).toContain('内联每字段不超过 3 行');
     expect(system).toContain('读取优先级');
+    expect(system).toContain('audit 档只需按审查包与 diff 抽核证据和风险点');
   });
 });
 

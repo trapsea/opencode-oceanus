@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Oceanus 项目功能与架构</title>
+  <style>
+    :root {
+      --bg: #07141a;
+      --panel: #10252c;
+      --panel-light: #18333a;
+      --ink: #edf7f3;
+      --muted: #a2b9b6;
+      --accent: #5de2cb;
+      --amber: #eec984;
+      --line: rgba(180, 226, 216, .16);
+      font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+      scroll-behavior: smooth;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 3%, #173c42 0, transparent 35%), var(--bg);
+      color: var(--ink);
+      line-height: 1.7;
+    }
+    a { color: inherit; }
+    a:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
+    .wrap { width: min(1200px, calc(100% - 64px)); margin: auto; }
+    header { border-bottom: 1px solid var(--line); }
+    .top { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { font-family: Georgia, serif; font-size: 23px; letter-spacing: .04em; text-decoration: none; }
+    .brand span { color: var(--accent); }
+    nav { display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 13px; color: var(--muted); }
+    nav a { text-decoration: none; }
+    nav a:hover { color: var(--accent); }
+    .hero { display: grid; grid-template-columns: 1.3fr .7fr; align-items: end; gap: 60px; padding: 94px 0 88px; }
+    .eyebrow, .section-no, .label { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { margin-top: 20px; font-family: Georgia, "Songti SC", "Noto Serif CJK SC", serif; font-size: clamp(43px, 6vw, 76px); line-height: 1.13; letter-spacing: -.04em; font-weight: 500; }
+    h1 em { color: var(--accent); font-style: normal; }
+    .lead { max-width: 650px; margin-top: 26px; color: #bdd0ca; font-size: 16px; }
+    .hero-note { border-left: 1px solid var(--accent); padding: 4px 0 4px 22px; color: var(--muted); font-size: 14px; }
+    .hero-note strong { display: block; color: var(--ink); font-size: 15px; margin-bottom: 8px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--line); }
+    .stat { padding: 24px 28px; border-right: 1px solid var(--line); }
+    .stat:first-child { padding-left: 0; }
+    .stat:last-child { border: 0; }
+    .stat b { display: block; color: var(--accent); font: 36px Georgia, serif; }
+    .stat span { color: var(--muted); font-size: 13px; }
+    section { padding: 90px 0 0; scroll-margin-top: 24px; }
+    .section-head { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: end; margin-bottom: 32px; }
+    h2 { margin-top: 8px; font-family: Georgia, "Songti SC", "Noto Serif CJK SC", serif; font-weight: 500; font-size: clamp(30px, 4vw, 42px); line-height: 1.25; }
+    .section-head > p { color: var(--muted); font-size: 14px; max-width: 490px; }
+    .architecture { background: var(--panel); border: 1px solid var(--line); padding: 30px; }
+    .host { padding: 18px; border: 1px solid rgba(93, 226, 203, .35); text-align: center; color: var(--accent); font-weight: 700; letter-spacing: .04em; }
+    .connector { text-align: center; height: 33px; color: var(--accent); }
+    .entries, .modules, .agents, .sources { display: grid; gap: 12px; }
+    .entries { grid-template-columns: 1fr 1fr; }
+    .entry { background: #1a363b; padding: 22px; border-top: 2px solid var(--accent); }
+    .entry:nth-child(2) { border-color: var(--amber); }
+    .entry h3 { font-size: 18px; margin: 6px 0; }
+    .entry p, .module p, .agent p, .source p { color: var(--muted); font-size: 13px; }
+    code { font-family: "SFMono-Regular", Consolas, monospace; overflow-wrap: anywhere; color: #bce9de; font-size: .91em; }
+    .entry .label { color: var(--amber); }
+    .entry:first-child .label { color: var(--accent); }
+    .diagram-caption { padding-top: 22px; color: var(--muted); font-size: 13px; }
+    .modules { grid-template-columns: repeat(4, 1fr); }
+    .module { min-height: 155px; padding: 22px; background: var(--panel); border: 1px solid var(--line); }
+    .module h3 { font-size: 16px; margin: 12px 0 5px; }
+    .module .num { color: var(--accent); font: 13px Georgia, serif; }
+    .agents { grid-template-columns: repeat(3, 1fr); }
+    .agent { background: var(--panel); border: 1px solid var(--line); padding: 22px; min-height: 145px; }
+    .agent-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+    .agent h3 { font: 21px Georgia, serif; color: var(--ink); }
+    .tag { color: var(--accent); font-size: 11px; white-space: nowrap; }
+    .agent p { margin-top: 12px; }
+    .workflow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+    .step { background: var(--panel-light); min-height: 158px; padding: 20px 16px; }
+    .step .number { color: var(--accent); font: 24px Georgia, serif; }
+    .step h3 { margin: 12px 0 3px; font-size: 15px; }
+    .step p { color: var(--muted); font-size: 12px; }
+    .notice { margin-top: 14px; padding: 20px 24px; border-left: 2px solid var(--amber); background: rgba(238, 201, 132, .07); color: #d9d1ba; font-size: 14px; }
+    .notice strong { color: var(--amber); }
+    .sources { grid-template-columns: repeat(3, 1fr); }
+    .source { padding: 19px 0; border-top: 1px solid var(--line); }
+    .source p { margin-top: 6px; }
+    footer { margin-top: 90px; padding: 25px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    @media (max-width: 800px) {
+      .wrap { width: min(100% - 40px, 1200px); }
+      .top { padding: 18px 0; align-items: flex-start; flex-direction: column; gap: 12px; }
+      .hero { grid-template-columns: 1fr; gap: 35px; padding: 65px 0; }
+      .section-head { grid-template-columns: 1fr; gap: 12px; }
+      .modules { grid-template-columns: repeat(2, 1fr); }
+      .agents, .sources { grid-template-columns: repeat(2, 1fr); }
+      .workflow { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 480px) {
+      nav { gap: 8px 16px; }
+      .stat { padding: 20px 12px; }
+      .stat b { font-size: 29px; }
+      .entries, .agents, .sources { grid-template-columns: 1fr; }
+      .architecture { padding: 16px; }
+      .module { padding: 16px; }
+      .workflow { grid-template-columns: repeat(2, 1fr); }
+      section { padding-top: 65px; }
+    }
+    @media (prefers-reduced-motion: reduce) { :root { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="#top">oceanus<span>.</span></a>
+      <nav aria-label="页面导航">
+        <a href="#architecture">整体架构</a>
+        <a href="#modules">功能模块</a>
+        <a href="#agents">角色分工</a>
+        <a href="#workflow">工作流程</a>
+        <a href="#sources">源码索引</a>
+      </nav>
+    </div>
+  </header>
+  <main id="top" class="wrap">
+    <div class="hero">
+      <div>
+        <div class="eyebrow">项目导览 / OpenCode v2 插件</div>
+        <h1>从入口到协作，<br>看清 <em>Oceanus</em></h1>
+        <p class="lead">一个基于 TypeScript 与 Bun 的 OpenCode 插件。它把角色、工作流、工具和运行时保护接入宿主，让任务能够按职责协作完成。</p>
+      </div>
+      <div class="hero-note"><strong>先看全局，再看细节</strong>从两个入口理解插件如何接入，再沿着模块、角色与工作流程，找到对应的源码位置。</div>
+    </div>
+    <div class="stats" aria-label="项目概览">
+      <div class="stat"><b>02</b><span>独立入口</span></div>
+      <div class="stat"><b>09</b><span>协作角色</span></div>
+      <div class="stat"><b>06</b><span>工作流阶段</span></div>
+    </div>
+
+    <section id="architecture">
+      <div class="section-head">
+        <div><div class="section-no">01 / ARCHITECTURE</div><h2>两条入口，一套协作能力</h2></div>
+        <p>主插件负责向 OpenCode 注册能力；终端界面入口独立提供侧边栏展示。两者都围绕插件配置和会话信息工作。</p>
+      </div>
+      <div class="architecture">
+        <div class="host">OpenCode v2 宿主</div>
+        <div class="connector" aria-hidden="true">│<br>↓</div>
+        <div class="entries">
+          <article class="entry"><div class="label">插件入口</div><h3>注册与运行</h3><code>src/index.ts</code><p>通过 <code>Plugin.define</code> 接入，加载配置，并分阶段注册角色、技能、命令、工具、运行时保护等能力。</p></article>
+          <article class="entry"><div class="label">终端界面入口</div><h3>状态与展示</h3><code>src/tui.tsx</code><p>独立注册 <code>sidebar.content</code>，展示预设、角色状态和模型信息。</p></article>
+        </div>
+        <p class="diagram-caption">配置与运行时桥接支撑插件接入；可选注册阶段相互隔离，某一阶段失败时其他阶段仍可继续。</p>
+      </div>
+    </section>
+
+    <section id="modules">
+      <div class="section-head">
+        <div><div class="section-no">02 / CAPABILITIES</div><h2>功能模块</h2></div>
+        <p>按职责组织的模块共同构成插件。配置决定如何启用和调整能力，运行时负责与宿主衔接。</p>
+      </div>
+      <div class="modules">
+        <article class="module"><span class="num">01</span><h3>配置与预设</h3><p><code>src/config/</code> 管理配置结构、加载及模型预设。</p></article>
+        <article class="module"><span class="num">02</span><h3>角色与技能</h3><p><code>src/agents/</code> 定义角色；<code>src/skills/</code> 提供工作流及支持技能。</p></article>
+        <article class="module"><span class="num">03</span><h3>命令</h3><p><code>/preset</code>、<code>/git-commit</code>、<code>/ai-ratio</code>、<code>/oceanus-config</code> 提供常用入口。</p></article>
+        <article class="module"><span class="num">04</span><h3>内置工具</h3><p><code>src/tools/</code> 注册语法搜索替换、剪贴板图片及配置生成工具。</p></article>
+        <article class="module"><span class="num">05</span><h3>运行时保护</h3><p><code>src/hooks/</code> 处理工具输入输出及运行过程中的保护。</p></article>
+        <article class="module"><span class="num">06</span><h3>宿主桥接</h3><p><code>src/runtime/</code> 连接宿主能力并组织插件初始化阶段。</p></article>
+        <article class="module"><span class="num">07</span><h3>浏览器能力</h3><p><code>src/browser/</code> 提供浏览器能力探测及可选安装。</p></article>
+        <article class="module"><span class="num">08</span><h3>更新管理</h3><p><code>src/update/</code> 负责版本检查和更新相关处理。</p></article>
+      </div>
+    </section>
+
+    <section id="agents">
+      <div class="section-head">
+        <div><div class="section-no">03 / PEOPLE &amp; ROLES</div><h2>九个角色，各有分工</h2></div>
+        <p>三个主角色提供不同工作入口，六个子角色承担专项任务。子角色可通过配置禁用，权限也可配置。</p>
+      </div>
+      <div class="agents">
+        <article class="agent"><div class="agent-top"><h3>oceanus</h3><span class="tag">主角色</span></div><p>默认编排入口，组织任务执行与协作。</p></article>
+        <article class="agent"><div class="agent-top"><h3>sisyphus</h3><span class="tag">主角色</span></div><p>围绕六阶段工作流推进复杂任务。</p></article>
+        <article class="agent"><div class="agent-top"><h3>prometheus</h3><span class="tag">主角色</span></div><p>专注方案研究与规划，以只读方式交付方案。</p></article>
+        <article class="agent"><div class="agent-top"><h3>explorer</h3><span class="tag">子角色 · 只读</span></div><p>快速定位代码和相关上下文。</p></article>
+        <article class="agent"><div class="agent-top"><h3>librarian</h3><span class="tag">子角色 · 只读</span></div><p>研究外部文档、库与参考资料。</p></article>
+        <article class="agent"><div class="agent-top"><h3>oracle</h3><span class="tag">子角色 · 只读</span></div><p>负责正式分级审查，也提供按需顾问分析。</p></article>
+        <article class="agent"><div class="agent-top"><h3>designer</h3><span class="tag">子角色 · 设计</span></div><p>负责视觉设计、布局和交互观感迭代。</p></article>
+        <article class="agent"><div class="agent-top"><h3>fixer</h3><span class="tag">子角色 · 执行</span></div><p>处理明确、有边界的机械性修改。</p></article>
+        <article class="agent"><div class="agent-top"><h3>observer</h3><span class="tag">子角色 · 只读</span></div><p>分析图片、截图及其他视觉材料。</p></article>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <div class="section-head">
+        <div><div class="section-no">04 / WORKFLOW</div><h2>从接收到交付</h2></div>
+        <p>Sisyphus 用六个阶段组织复杂任务，帮助明确需求、执行方案并检查结果。</p>
+      </div>
+      <div class="workflow">
+        <div class="step"><div class="number">01</div><h3>接收</h3><p>intake<br>识别任务与范围</p></div>
+        <div class="step"><div class="number">02</div><h3>讨论</h3><p>discuss<br>澄清关键问题</p></div>
+        <div class="step"><div class="number">03</div><h3>规划</h3><p>plan<br>形成执行方案</p></div>
+        <div class="step"><div class="number">04</div><h3>执行</h3><p>execute<br>实施约定工作</p></div>
+        <div class="step"><div class="number">05</div><h3>审查</h3><p>review<br>检查结果与风险</p></div>
+        <div class="step"><div class="number">06</div><h3>交付</h3><p>finish<br>汇总证据与结果</p></div>
+      </div>
+      <div class="notice"><strong>理解边界：</strong>这六个阶段是提示词和技能层面的编排约定，并非由运行时自动强制推进的监督器。</div>
+    </section>
+
+    <section id="sources">
+      <div class="section-head">
+        <div><div class="section-no">05 / SOURCE MAP</div><h2>从这里进入源码</h2></div>
+        <p>以下路径对应项目仓库。查看具体行为时，应以源码和配置为准。</p>
+      </div>
+      <div class="sources">
+        <div class="source"><code>src/index.ts</code><p>插件入口、初始化与注册接线</p></div>
+        <div class="source"><code>src/tui.tsx</code><p>终端侧边栏入口与状态展示</p></div>
+        <div class="source"><code>src/agents/</code><p>角色定义、工厂与协作协议</p></div>
+        <div class="source"><code>src/config/</code><p>配置结构、加载及预设</p></div>
+        <div class="source"><code>src/skills/</code><p>工作流和支持技能</p></div>
+        <div class="source"><code>src/commands/</code><p>插件命令定义</p></div>
+        <div class="source"><code>src/tools/</code><p>内置工具注册与实现</p></div>
+        <div class="source"><code>src/hooks/</code><p>运行时保护和事件处理</p></div>
+        <div class="source"><code>src/runtime/</code><p>宿主桥接与初始化阶段</p></div>
+        <div class="source"><code>src/browser/</code><p>浏览器能力探测与安装</p></div>
+        <div class="source"><code>src/update/</code><p>版本检查与更新</p></div>
+        <div class="source"><code>README.md</code><p>安装、配置与功能概览</p></div>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap">OCEANUS / 项目功能与架构导览 · 离线页面</div></footer>
+</body>
+</html>

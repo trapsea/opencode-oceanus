@@ -76,6 +76,12 @@ export const AgentOverrideConfigSchema = z
     skills: z.array(z.string()).optional(),
     mcps: z.array(z.string()).optional(),
     prompt: z.string().min(1).optional(),
+    /**
+     * 配置 prompt 覆盖 system 时的返回契约模式（仅 subagent 生效）：
+     * - none（缺省）：整段替换 system，保持旧行为；
+     * - core：在自定义 prompt 后追加最小返回契约与子 agent 阻塞协议。
+     */
+    promptContract: z.enum(['none', 'core']).optional(),
     orchestratorPrompt: z.string().min(1).optional(),
     options: z.record(z.string(), z.unknown()).optional(),
     displayName: z.string().min(1).optional(),

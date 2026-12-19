@@ -50,13 +50,13 @@ npm install -g @opencode/cli
 | `fixer` | Fixer执行（大批量并行机械实现，需满足Fixer三条件） | subagent |
 | `observer` | 视觉 / 多媒体分析（**默认启用**，需要视觉模型） | subagent |
 
-`explorer`、`librarian`、`oracle` **只读**，不写任何文件、不委派、不执行 task（调研结果在回复中以七字段结构返回，不落盘）；`observer` 默认启用（需要视觉模型；无视觉模型时可经 `disabled_agents` 显式禁用）。`prometheus` 是受限主 agent：用户直接切换开启研究/规划会话，产出喂给执行的研究结论与可执行方案；与 `oceanus`/`sisyphus`/`oracle` 同属 preset 主力档（内置厂商 blueprint 会为其分配主力模型；未配置 preset 时跟随会话模型，可用 `agents.prometheus.model` 单独指定）。
+`explorer`、`librarian`、`oracle` **只读**，不写任何文件、不委派、不执行 task（调研结果在回复中按角色输出契约结构化返回：最小核心章节 + 角色专属字段，可选章节按需，不落盘）；`observer` 默认启用（需要视觉模型；无视觉模型时可经 `disabled_agents` 显式禁用）。`prometheus` 是受限主 agent：用户直接切换开启研究/规划会话，产出喂给执行的研究结论与可执行方案；与 `oceanus`/`sisyphus`/`oracle` 同属 preset 主力档（内置厂商 blueprint 会为其分配主力模型；未配置 preset 时跟随会话模型，可用 `agents.prometheus.model` 单独指定）。
 
 ### Oracle：正式 Review 审查与按需顾问
 
 Oracle 承担两类职责（均为 prompt/skill 层约定）：
 
-1. **正式 Review 审查（graded）**：Execute 完成后，Sisyphus 必须以完整 Oracle Brief 将正式审查委派 `@oracle`，并按双信号路由审查强度（docs-only diff → `diff-review` 轻量；trivial → `review` scoped 维度映射；standard/architecture → `review` 9 维全量）。Oracle 只读输出 PASS/WARN/FAIL；BLOCKER 按「Review 循环执行」配置回退 Execute 修复；Sisyphus 负责证据核验与阶段推进。
+1. **正式 Review 审查（graded）**：Execute 完成后，Sisyphus 必须以完整 Oracle Brief（审查包）将正式审查委派 `@oracle`，并按实际变更风险分级路由审查强度（docs-only diff → `diff-review` 轻量；低风险且机械证据齐全 → `review` 的 `audit` 证据审计默认档；命中高风险或判据缺失 → `review` 的 `full` 9 维全量；任何档位不零审查放行）。Oracle 只读输出 PASS/WARN/FAIL；BLOCKER 按「Review 循环执行」配置回退 Execute 修复；Sisyphus 负责证据核验与阶段推进。
 2. **按需顾问（consult/analysis，advisory）**：复杂架构或高风险业务场景中，针对已落盘 spec/plan 提供咨询；该 advisory 不构成执行门禁，最终决策由 Sisyphus / orchestrator 负责。
 
 > **重要**：这是 prompt/skill 层约定，**不是**插件注册的自动运行时 supervisor；插件不会在运行时自动拦截执行路径。Oracle 的正式审查 verdict 同样由 Sisyphus 核验后消费。
@@ -199,7 +199,7 @@ agent 未配置专用模型时显示“跟随会话”；如果模型包含 vari
 | `oceanus-plan` | 映射文件、按规模适配任务、保存实现计划到 `.oceanus/plan/`、依据 spec 自查影响面，并消费 Intake 的 SDD/TDD/Review 循环执行决策（不重复提问） |
 | `oceanus-intake` | 由 Sisyphus 直接完成背景、最小需求 intake、代码项目技术环境调研（优先说明文档，按需读构建配置确定框架/运行时/验证命令）、任务分类、执行配置单选预设（默认精简/质量增强/自定义，含 frontend_scope 前端范围判定）、结构化歧义扫描与先于代码调研的检索能力预检；用户未决歧义必须提问，不得自主决定 |
 | `oceanus-execute` | 按计划实现；默认主 agent 执行，只有三条件同时满足时才并行 fixer，并同步 todo 状态 |
-| `oceanus-review` | Execute 后的正式分级审查：Sisyphus 收集证据并运行基础验证，以完整 Oracle Brief 委派 @oracle（docs-only 轻量 / trivial 维度映射 / 其余全量），核验结论并处置 BLOCKER |
+| `oceanus-review` | Execute 后的正式分级审查：Sisyphus 收集证据并运行基础验证，以完整 Oracle Brief（审查包）委派 @oracle（docs-only 轻量 / audit 证据审计默认 / 高风险 full），核验结论并处置 BLOCKER |
 | `oceanus-finish` | 只读收口：按 Review（accepted）/ Completion Matrix（green）/ ledger（complete）/ evidence（fresh）四条同时满足判定交付；不测试、不构建、不调用代码检索工具、不委派、不修改文件 |
 
 `sisyphus` agent 会按阶段自动加载对应 skill。
@@ -351,7 +351,8 @@ set AST_GREP_BIN=C:\path\to\ast-grep.exe       # cmd.exe
 - `request.body.temperature`：`0` 至 `2`，按 agent 场景设置默认值；实际模型支持的范围可能更窄。旧的 agent 顶层 `temperature` 不再支持，已有配置须迁移到 `request.body.temperature`。插件不再接受 `request.body.top_p`，已有配置需删除。
 - **运行时限制**：OpenCode V2 当前保留 agent 的 `request.body`，但不会将其发送给模型；界面显示不代表采样参数生效。需实际生效时应在支持参数的 provider、model 或 model variant 层配置；这可能影响使用同一配置的其他 agent。
 - `variant`：模型变体字符串；可与模型配置配合使用。
-- `prompt`：覆盖 agent 系统提示词。
+- `prompt`：覆盖 agent 系统提示词；默认整段替换 `system`，不自动追加返回契约或子 agent 阻塞协议。
+- `promptContract`：与 `prompt` 配合使用，仅对 subagent 生效；`'none'`（缺省）保持整段替换，`'core'` 在自定义 `prompt` 后追加最小返回契约与子 agent 阻塞协议；主 agent 忽略该字段。
 - `orchestratorPrompt`：覆盖编排器提示词。
 - `displayName`：覆盖显示名称。
 - `description`：覆盖描述。

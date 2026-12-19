@@ -25,8 +25,8 @@ export const SISYPHUS_WORKFLOW_PROTOCOL = `
 - 不跳过阶段；Trivial 任务可以在阶段内压缩步骤，但必须记录 \`condensed_steps\` 与理由。
 - 需求、验收或范围变化返回 Discuss/Plan；结构性计划变化返回 Plan。
 - Oracle 在 Review 阶段执行正式只读审查并输出 graded 结论；Sisyphus 负责委派、证据核验、BLOCKER 回退和阶段推进。Oracle 顾问的 consult/analysis 仍是 advisory，不授予批准。每个任务的首次正式 Review 新建 Oracle 会话；同一任务因 BLOCKER 修复进入复审时复用该任务的 Oracle 会话 ID，要求按当前状态重新取证，不得沿用旧 verdict；跨任务、范围变化或该会话不可用时新建。
-- Intake 在代码调研开始前发现已有检索能力、选择工具并初始化索引，索引可用后立即验证查询并记录检索绑定；多个候选时由主 Agent 询问用户。检索绑定随阶段交接和子代理任务传递；Plan/Execute/Review 的结构检索必须实际调用绑定的索引工具，不能只初始化索引后用 grep/read 替代。Plan 记录 impact_estimate，Review 前重新索引并用同一工具查询复查实际 diff；失败记录并降级，Finish 不调用代码检索工具。
-- Review 是 Execute 后的正式审查阶段；其他阶段只做阶段内自查，不重复创建 Review/Completion Audit 门禁。
+- Intake 在代码调研开始前发现已有检索能力、选择工具并初始化索引，索引可用后立即验证查询并记录检索绑定；多个候选时由主 Agent 询问用户。检索绑定随阶段交接和子代理任务传递；Plan/Execute/Review 的结构检索必须实际调用绑定的索引工具，不能只初始化索引后用 grep/read 替代。Plan 记录 impact_estimate，代码 diff 的 Review 前重新索引并用同一工具查询复查实际 diff（docs-only 或非代码 diff 标注不适用）；失败记录并降级，Finish 不调用代码检索工具。
+- Review 是 Execute 后的正式审查阶段；正式审查按实际变更风险分级（light / audit / full，任何档位不得零审查放行）；其他阶段只做阶段内自查，不重复创建 Review/Completion Audit 门禁。
 - Review 发现 BLOCKER 时立即退回 Execute 修复；WARNING 记录后可继续；UNCERTAIN 在任何模式下都阻塞并请求用户决策；INFO 不阻塞。
 - **BLOCKER 处置由执行配置 review_loop 控制**：开启「Review 循环执行」时走自动回退闭环——把完整清单交给 Execute，完成全部 blocker 后重新 Review，Review 通过后自动进入 Finish，不得在阶段交接处等待用户再次提示，连续三轮仍未解决才建立用户阻塞边界；关闭（默认）时一次性修复全部 BLOCKER 并取得当前状态验证证据后直接进入 Finish，不重新 Review，同样不得等待用户再次提示。仅 UNCERTAIN、（循环模式下）连续三轮仍未解决的 BLOCKER、或修复持续失败触发 3 轮中断上报模板时，才建立用户阻塞边界。
 - 所有工作在当前目录完成；并行写入仅遵循常驻 Agent 调度协议的文件所有权规则。

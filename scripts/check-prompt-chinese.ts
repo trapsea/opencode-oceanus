@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const TARGET_FILES = [
-  'src/agents/oceanus.ts', 'src/agents/sisyphus.ts', 'src/agents/explorer.ts',
+  'src/agents/oceanus.ts', 'src/agents/result-contract.ts', 'src/agents/sisyphus.ts', 'src/agents/explorer.ts',
   'src/agents/librarian.ts', 'src/agents/oracle.ts', 'src/agents/designer.ts',
   'src/agents/fixer.ts', 'src/agents/observer.ts', 'src/agents/prometheus.ts',
   'src/agents/protocol.ts',

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { SISYPHUS_WORKFLOW_PROTOCOL } from '../agents/protocol';
-import { MARKDOWN_RESULT_CONTRACT } from '../agents/oceanus';
+import { CORE_RESULT_CONTRACT, ROLE_CONTRACT_PREAMBLE } from '../agents/result-contract';
 import { OCEANUS_DISCUSS_SKILL } from './oceanus-discuss';
 import { OCEANUS_EXECUTE_SKILL } from './oceanus-execute';
 import { OCEANUS_FINISH_SKILL } from './oceanus-finish';
@@ -44,9 +44,11 @@ describe('阶段交接与输出契约回归', () => {
   });
 
   test('输出标签使用中文但保留状态与机器协议', () => {
-    expect(MARKDOWN_RESULT_CONTRACT).toContain('字段标签和说明使用中文');
-    expect(MARKDOWN_RESULT_CONTRACT).toContain('机器协议键');
-    expect(MARKDOWN_RESULT_CONTRACT).toContain('PASS/WARN/FAIL');
+    expect(CORE_RESULT_CONTRACT).toContain('字段标签和说明使用中文');
+    expect(CORE_RESULT_CONTRACT).toContain('机器协议键');
+    expect(CORE_RESULT_CONTRACT).toContain('PASS/WARN/FAIL');
+    expect(CORE_RESULT_CONTRACT).not.toContain('角色契约要求');
+    expect(ROLE_CONTRACT_PREAMBLE).toContain('角色专属要求见下方');
     expect(OCEANUS_FINISH_SKILL.content).toContain('不代表宿主实际调用该函数');
     expect(OCEANUS_DISCUSS_SKILL.content).toContain(OCEANUS_DISCUSS_SKILL.description);
   });

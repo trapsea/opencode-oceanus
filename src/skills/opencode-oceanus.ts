@@ -43,7 +43,9 @@ Oceanus 只读取自己的配置文件（JSONC，也支持 JSON）：
 
 如果 \`preset\` 不存在于 \`presets\`，插件会警告并仅使用显式 \`agents\`。项目级 \`preset\` 会覆盖用户级选择。
 
-Agent 覆盖支持 \`model\`、\`steps\`、\`request.body.temperature\`、\`variant\`、\`prompt\`、\`orchestratorPrompt\`、\`displayName\`、\`description\`、\`color\`、\`options\` 和 \`permission\` 等字段。
+Agent 覆盖支持 \`model\`、\`steps\`、\`request.body.temperature\`、\`variant\`、\`prompt\`、\`promptContract\`、\`orchestratorPrompt\`、\`displayName\`、\`description\`、\`color\`、\`options\` 和 \`permission\` 等字段。
+
+\`prompt\` 默认整段替换 \`system\`；\`promptContract\` 仅与 \`prompt\` 配合且对 subagent 生效：\`'none'\`（缺省）保持整段替换，\`'core'\` 在自定义 \`prompt\` 后追加最小返回契约与阻塞协议，主 agent 忽略该字段。
 
 ## OpenCode v2 限制
 

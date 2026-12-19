@@ -57,7 +57,7 @@ Sisyphus 主 Agent 持有计划、实现、ledger 与验收上下文；默认自
 
  ## 浏览器验证（browser_verify，前端任务门控）
 
-仅当 Intake 执行配置 \`browser_verify=on\` 且任务属 \`frontend_scope\`（ui-pixel / ui-standard / interaction）时适用；off、not_asked 时跳过。**进入本节任何操作前先加载 browser skill**，按实际权限和验收要求选择工具，固定会话和目标；能力不足时逐项降级。
+仅当 Intake 执行配置 \`browser_verify=on\` 且任务属 \`frontend_scope\`（\`ui-pixel\` / \`ui-standard\` / \`interaction\`）时适用；\`off\`、\`not_asked\` 时跳过。**进入本节任何操作前先加载 browser skill**，按实际权限和验收要求选择工具，固定会话和目标；能力不足时逐项降级。
 
 - **designer 视觉短反馈**：designer（lane:fe-ui）每完成一个视觉任务，立即按 browser skill 复用已选目标并取得渲染截图；无法共享原页面时由主会话取证，交 observer（复用会话）快速核对；token 级核对（计算样式与包围盒数值）由主 agent 直接消费，无需 observer。发现偏差当轮修正，不等 Review——这是 browser_verify 对 UI 还原效率的主要杠杆。designer 是独立 subagent 会话、不继承主会话已加载的 skill 内容，委派 prompt 必须显式包含"执行浏览器验证前先加载 browser skill"指令及 browser_verify 配置上下文，否则其无从获知命令映射与降级口径。
 - **real-surface 取证**：涉渲染表面的任务完成时，浏览器验证产物（渲染截图、计算样式与包围盒 数值、交互断言输出、console/errors 摘要）作为该任务 real-surface 证据，按 evidence tier 记录CLI 命令与退出码或 MCP/宿主工具调用与返回状态，附断言、时间与 git state；浏览器验证是 real-surface 的补充，不替代单元测试/typecheck。

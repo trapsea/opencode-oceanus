@@ -175,26 +175,31 @@ describe('Sisyphus 工作流澄清契约', () => {
     expect(analysis.checks).toContain('BACKGROUND_RESEARCH 只允许针对信息缺口给出事实性补查建议');
   });
 
-  test('Review 分级路由契约：双信号路由 + Brief 路径化 + 底线不变量', () => {
+  test('Review 风险分级路由契约：风险分级 + 审查包路径化 + 底线不变量', () => {
     const review = skill('oceanus-review').content;
     const oracleSystem = createOracleAgent().system!;
     const formalChecks = REVIEW_SCENES['review']!.checks;
     const lightChecks = REVIEW_SCENES['diff-review']!.checks;
-    // 双信号路由：docs-only → light；trivial → scoped；standard/architecture → full
+    // 风险分级：docs-only → light；低风险 → audit（默认）；高风险 → full
     expect(review).toContain('分级路由正式委派给 @oracle');
     expect(review).toContain('docs-only diff');
-    expect(review).toContain('intake complexity=trivial');
+    expect(review).toContain('audit（默认档）');
     expect(review).toContain('review_intensity: light');
-    expect(review).toContain('review_intensity: scoped');
+    expect(review).toContain('review_intensity: audit');
     expect(review).toContain('review_intensity: full');
     // 判据缺失回落 full（fail-safe）
     expect(review).toContain('判据缺失/不可判定');
     // 底线不变量：graded + fresh-session + 无零审查放行
     expect(review).toContain('不存在零审查放行路径');
     // 场景注册表与 oracle prompt 同步分级语义
-    expect(formalChecks).toContain('scoped（intake complexity=trivial 时）');
+    expect(formalChecks).toContain('audit（默认档');
     expect(lightChecks).toContain('review_intensity: light');
     expect(oracleSystem).toContain('按分级路由使用场景');
+    // 审查包与 audit 抽核边界
+    expect(review).toContain('不重复执行主流程已完成且新鲜的测试、构建、格式与影响面查询');
+    expect(review).toContain('docs-only 或非代码 diff 跳过本步与步骤 2 的索引及影响面查询');
+    expect(review).toContain('完成审计与正式 Review 的证据审计合并为一次');
+    expect(oracleSystem).toContain('audit 档只需按审查包与 diff 抽核证据和风险点');
     // Brief 路径化三要素
     expect(review).toContain('路径引用与不超过 3 行的短摘要');
     expect(oracleSystem).toContain('内联每字段不超过 3 行');

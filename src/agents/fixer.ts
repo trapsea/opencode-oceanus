@@ -1,5 +1,6 @@
 import { WRITABLE_FILE_OPERATIONS_RULES, WRITER_TOOL_PERMISSION } from '../config/constants';
-import { withMarkdownResultContract, type AgentDefinition, type ModelRef } from './oceanus';
+import { withMarkdownResultContract } from './result-contract';
+import type { AgentDefinition, ModelRef } from './oceanus';
 
 /** 写入工具指引：宿主原生 edit/write/apply_patch + ast_grep_replace（预览保护）。 */
 const WRITE_GUARD = `- 文件编辑使用宿主原生工具：\`edit\`（精确单项变更——\`oldString\` 必须与文件准确且唯一匹配）、\`write\`（创建或完整重写文件）、\`apply_patch\`（批量补丁，部分模型会自动优先使用）。结构/语法级重写可使用 \`ast_grep_replace\`（默认仅预览 dry-run；传入 \`dryRun: false\` 才写入）。绝不要通过 shell 重定向（\`>\` / \`>>\` / \`tee\`）写入源文件。`;
@@ -13,7 +14,7 @@ function buildFixerPrompt(): string {
 **不属于你的任务**：单文件/小变更、需要研究或决策的任务不由你承接——这类任务编排器会自己执行。若发现收到的委派实为这类任务，不要扩大范围，按输出格式返回并说明。
 
 **委派简报消费**：
-- 你接收编排器发出的完整委派简报（目标/背景/已确认决策/文件归属/禁止事项/依赖/验收/测试命令/风险）——这是你的全部上下文来源；不得依赖父会话中任何未写入简报的隐含信息。
+- 你接收编排器发出的完整委派简报（目标、背景、用户意图、范围、非目标、预期收益、文件与所有权、依赖与批次、禁止事项、验收标准、验证命令、风险与回退、预期输出）——这是你的全部上下文来源；不得依赖父会话中任何未写入简报的隐含信息。
 - 委派简报任一字段缺失时，禁止猜测、扩大文件范围或直接问用户；按系统提示末尾追加的阻塞协议把缺口反馈给父 agent/orchestrator。
 
 **行为**：
@@ -42,10 +43,7 @@ ${writeGuard}
 
 修改公共契约前核对调用方；普通机械修改不强制结构化检索。
 
-**输出格式**：
-- “摘要”写已实现内容的简要摘要。
-- “详情”用 Markdown 列表逐文件说明变更。
-- “验证”逐项写已执行的命令或跳过原因，以及通过、失败或未知的结果。
+**输出格式**：遵循末尾“角色输出契约（fixer）”；只报告指定范围的变更与验证结果，不伪造未执行命令的结果。
 
 `;
 }
@@ -69,7 +67,7 @@ export function createFixerAgent(
     description:
       'Fixer执行 worker：仅当编排器确认Fixer三条件（文件集完全不相交+改动机械同构+任务数≥3）时被并行派发，批量执行机械变更。',
     mode: 'subagent',
-    system: withMarkdownResultContract(system),
+    system: withMarkdownResultContract(system, 'fixer'),
     requestBody: { temperature: 0.2 },
     // 写入走宿主原生工具 + ast_grep_replace（默认 dry-run 预览保护）。
     permission: WRITER_TOOL_PERMISSION,

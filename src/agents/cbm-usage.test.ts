@@ -69,7 +69,7 @@ describe('代码检索 静态提示词契约', () => {
     expect(review).toMatch(/正式审查由 Oracle 只读执行.*不修改代码.*不运行 task/i);
     expect(review).toContain('分级路由正式委派给 @oracle');
     expect(review).toContain('review_intensity: light');
-    expect(review).toContain('review_intensity: scoped');
+    expect(review).toContain('review_intensity: audit');
     expect(review).toContain('review_intensity: full');
     expect(review).toContain('不存在零审查放行路径');
     expect(review).toContain('@oracle');

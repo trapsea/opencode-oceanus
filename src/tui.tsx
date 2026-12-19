@@ -342,7 +342,13 @@ export function applyActiveSnapshot(
   return changed;
 }
 
-export function getRelatedRunningSessions(context: Context, sessionID: string, localStatuses: Map<string, LocalSessionStatus>, deletedSessionIDs: Set<string>) {
+type RelatedRunningSession = {
+  id: string;
+  time: { created: number };
+  agent?: string;
+};
+
+export function getRelatedRunningSessions(context: Context, sessionID: string, localStatuses: Map<string, LocalSessionStatus>, deletedSessionIDs: Set<string>): RelatedRunningSession[] {
   const familyIDs = new Set(context.data.session.family(sessionID) ?? []);
   familyIDs.add(sessionID);
 

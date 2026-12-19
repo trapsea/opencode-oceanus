@@ -15,15 +15,20 @@ Intake 前置的一次 question 单选执行预设确认：默认精简（推荐
 并对落盘 spec/plan 提供 advisory。Review 发现 BLOCKER 后按「Review 循环执行」开关分流：
 开启时自动修复并重新 Review（最多 3 轮复审闭环，通过才进入 Finish）；关闭（默认）时
 一次性修复全部 BLOCKER 并取得当前状态验证证据后直接进入 Finish，不重新 Review；
-UNCERTAIN 在任何模式下都阻塞并请求用户决策。Review 由主 agent 复查并运行测试，正式审查按双信号分级路由给 oracle：
+UNCERTAIN 在任何模式下都阻塞并请求用户决策。Review 由主 agent 复查并运行测试，正式审查按实际变更风险分级路由给 oracle：
 docs-only diff 走 `diff-review` 轻量场景（`review_intensity: light`：范围核对、
-证据映射与文档底线），trivial 任务走 `review` 场景的 scoped 维度映射（三维必查、
-其余按 diff 触及面映射），standard/architecture 保持 `review` 场景 9 维全量
-（`review_intensity: full`）；判据缺失或不可判定时回落 full，任何分级都保留
-graded 契约与独立审查语义（每个任务首次审查新建 Oracle 会话，同一任务因 BLOCKER 修复复审时复用该任务 Oracle 会话并基于当前状态重新取证，不复用旧 verdict；跨任务或会话不可用时新建），不存在零审查放行路径。Oracle Brief 以
-路径引用与不超过 3 行的短摘要为主（不内联长文本），Oracle 按读取优先级
-（审核对象/diff > 验收标准 > plan > 其他上下文）自行读取原始文件；
-completion-audit 场景仍作为完成矩阵审计的条件触发项。Finish 只读 Review 报告，不再测试、
+证据映射与文档底线）；低风险且机械证据齐全的代码改动走 `review` 场景的
+`audit` 证据审计默认档（`review_intensity: audit`：以审查包逐条核对验收矩阵与
+证据新鲜度/覆盖、范围外改动，按风险标签抽查，不重复执行主流程已完成且新鲜的
+机械验证；原 trivial 的 scoped 维度映射并入本档）；命中高风险项（公共 API 或
+导出契约、配置 schema、宿主 API 兼容、权限或安全边界、并发/异步/状态机、数据
+持久化或迁移、跨模块影响、大 diff、证据缺口、architecture）或判据缺失/不可判定
+时走 `review` 场景 9 维全量（`review_intensity: full`），任何分级都保留
+graded 契约与独立审查语义（每个任务首次审查新建 Oracle 会话，同一任务因 BLOCKER 修复复审时复用该任务 Oracle 会话并基于当前状态重新取证，不复用旧 verdict；跨任务或会话不可用时新建），不存在零审查放行路径。Oracle Brief 以审查包
+（验收矩阵与证据命令/退出码/新鲜度、state_head/diff_scope、影响面、路由结果与风险标签）
+及路径引用与不超过 3 行的短摘要为主（不内联长文本），Oracle 按读取优先级
+（审核对象/diff > 验收标准 > plan > 其他上下文）自行读取原始文件，audit 档按审查包与 diff 抽核；
+完成审计与正式 Review 的证据审计合并为一次，默认不再单独调用 completion-audit 场景。Finish 只读 Review 报告，不再测试、
 构建、调用代码检索工具、委派或写文件。
 
 Ledger 与 Review 报告是不同契约：Ledger 记录任务 id、状态、父子关系和时间等进度视图；

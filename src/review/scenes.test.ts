@@ -51,8 +51,10 @@ describe('REVIEW_SCENES 注册表', () => {
     const formal = REVIEW_SCENES['review']!;
     expect(formal.checks).toContain('审查强度分级');
     expect(formal.checks).toContain('review_intensity');
-    expect(formal.checks).toContain('scoped（intake complexity=trivial 时）');
-    expect(formal.checks).toContain('standard/architecture 全量执行');
+    expect(formal.checks).toContain('audit（默认档');
+    expect(formal.checks).toContain('full（命中高风险项');
+    expect(formal.checks).toContain('证据是否对应当前 state_head/diff_scope');
+    expect(formal.checks).toContain('不重复执行主流程已完成且新鲜的测试、构建、格式与影响面查询');
     const light = REVIEW_SCENES['diff-review']!;
     expect(light.checks).toContain('review_intensity: light');
     expect(light.checks).toContain('文档底线');

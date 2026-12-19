@@ -4,7 +4,7 @@ const OCEANUS_REVIEW_SKILL: SkillDefinition = {
   name: 'oceanus-review',
   category: 'phase',
   description:
-    '第 5 阶段——审查：Execute 完成后由 @oracle 执行独立分级审查（docs-only 轻量 / trivial 维度映射 / 其余全量），Sisyphus 负责上下文、证据和 BLOCKER 处置。',
+    '第 5 阶段——审查：Execute 完成后由 @oracle 执行独立分级审查（docs-only 轻量 / audit 证据审计默认 / 高风险全量），Sisyphus 负责上下文、证据和 BLOCKER 处置。',
   slash: true,
   content: `---
 name: oceanus-review
@@ -17,13 +17,13 @@ exit: 验收证据齐全
 failure: 缺口退回 execute
 verification: 主流程测试与 evidence 审查
 humanReview: conditional
-description: 第 5 阶段——审查：Execute 完成后由 @oracle 执行独立分级审查（docs-only 轻量 / trivial 维度映射 / 其余全量），Sisyphus 负责上下文、证据和 BLOCKER 处置。
+description: 第 5 阶段——审查：Execute 完成后由 @oracle 执行独立分级审查（docs-only 轻量 / audit 证据审计默认 / 高风险全量），Sisyphus 负责上下文、证据和 BLOCKER 处置。
 ---
 
 # Sisyphus 第 5 阶段——审查
 
 ## 目标
-Sisyphus 主 Agent 收集并验证 spec/plan/diff/evidence，必须将正式 Review 以完整 Oracle Brief 委派给 @oracle，并按双信号分级路由审查强度（docs-only diff→diff-review 轻量；trivial→review 维度映射；standard/architecture→review 全量）。Oracle 只读执行独立分级审查并返回 PASS/WARN/FAIL；Sisyphus 负责消费结论、核验证据、组织 Execute 回退和最终阶段推进。
+Sisyphus 主 Agent 收集并验证 spec/plan/diff/evidence，必须将正式 Review 以完整 Oracle Brief（审查包）委派给 @oracle，并按实际变更风险与证据强度分级路由审查强度（docs-only diff→diff-review 轻量；低风险且机械证据齐全→review 证据审计 audit，默认档；高风险或判据缺失→review 9 维全量）。Oracle 只读执行独立分级审查并返回 PASS/WARN/FAIL；Sisyphus 负责消费结论、核验证据、组织 Execute 回退和最终阶段推进。
 
 Review 是 Execute 完成后的正式审查阶段；Intake、discuss、Plan 和 Execute 内部只做阶段内自查，不重复创建 Review/Completion Audit 门禁。
 
@@ -73,16 +73,16 @@ Review 是 Execute 完成后的正式审查阶段；Intake、discuss、Plan 和 
 
 ## 步骤
 0. **当前目录范围**——审查始终针对当前目录中的实际 diff 执行；不创建或合并隔离工作区。
-1. **审查查询前重建索引**——按 code-intelligence 复用 Intake 检索绑定的所选工具与工作区，在影响面查询前触发一次重建或更新索引，确认当前 diff 与未提交变更的覆盖；索引完成后必须实际调用绑定工具的查询能力核对当前 diff，不能只重建索引不查询；入口缺失、无权限或失败时记录并降级。首次尝试最多 30 秒；若仍处理中，最多确认一次、最多 60 秒，不重复触发；总预算 90 秒。预算耗尽或索引过期标记 \`retrieval: stale\`，改用 grep/read 与手工 diff 继续，记录降级原因、覆盖范围和残余风险。
-2. **在实际 diff 上重新检查影响面**——必须实际调用 Intake 检索绑定中工具的变更影响/符号/调用关系查询能力，对变更符号、受影响入口及新增文件独立查询，记录查询与覆盖范围，再以实际 diff 和源码核验；只有工具不可用、失败或覆盖不足时才降级 grep/read/手工 diff 并记录原因，不能只重建索引不查询。
+1. **审查查询前重建索引**——按 code-intelligence 复用 Intake 检索绑定的所选工具与工作区，在影响面查询前触发一次重建或更新索引，确认当前 diff 与未提交变更的覆盖；索引完成后必须实际调用绑定工具的查询能力核对当前 diff，不能只重建索引不查询；入口缺失、无权限或失败时记录并降级。首次尝试最多 30 秒；若仍处理中，最多确认一次、最多 60 秒，不重复触发；总预算 90 秒。预算耗尽或索引过期标记 \`retrieval: stale\`，改用 grep/read 与手工 diff 继续，记录降级原因、覆盖范围和残余风险。docs-only 或非代码 diff 跳过本步与步骤 2 的索引及影响面查询，标注不适用。
+2. **在实际 diff 上重新检查影响面**——必须实际调用 Intake 检索绑定中工具的变更影响/符号/调用关系查询能力，对变更符号、受影响入口及新增文件独立查询，记录查询与覆盖范围，再以实际 diff 和源码核验；只有工具不可用、失败或覆盖不足时才降级 grep/read/手工 diff 并记录原因，不能只重建索引不查询。Oracle 在 audit 档复用本步结果与审查包抽查，不重复查询。
 3. **与计划预估普通对比**——将实际 diff 的影响面与 plan 的 \`impact_estimate\` 对比；一致则记为证据，不一致则解释差异或退回 execute。同时对比每任务实际与预估 diff 行数，显著偏差记为 plan 质量信号。
 4. **执行最终审查门禁**——在进入 Finish 前，根据 spec 和 plan 审查最终实际输出。
    - **代码格式审查**——对实际代码 diff（不含无关文件）识别并执行项目已有的 formatter 或 \`format:check\` 命令；读取完整输出与退出码，并确认修改区域的换行、import、声明、方法和控制流符合仓库风格。若仓库没有格式化命令，必须明确记录“无可用 formatter”，并以 \`git diff --check\` 和人工结构检查作为降级证据；已有格式检查失败或代码仍明显难以审查时，作为 **BLOCKER** 列入回退清单，不得仅以测试通过替代格式证据。
 5. **接受前验证**——对于任何发现，在采取行动前用证据（阅读代码、运行检查）确认它。
-6. **分级路由正式委派给 @oracle**——按双信号路由审查强度，并把路由判据与 \`review_intensity\` 标注写入 review 报告：
+6. **分级路由正式委派给 @oracle**——按实际变更风险与证据强度判定审查强度，并把路由判据、命中的风险项与 \`review_intensity\` 标注写入 review 报告与审查包：
    - **docs-only diff**（沿用步骤 1 判定：仅 Markdown、注释或文案且不影响代码契约）→ 委派 \`diff-review\` 场景（\`review_intensity: light\`）：范围核对、证据映射与文档底线（相对链接有效、与源码事实不矛盾、无计划外越界文件）；发现影响代码契约的内容时升级回 \`review\` 全量并说明依据。
-   - **intake complexity=trivial** → 委派 \`review\` 场景（\`review_intensity: scoped\`）：按场景注册表 scoped 维度映射执行——需求与计划、正确性与回归、验证与证据必查，其余维度按 diff 实际触及面映射，未触及维度在“负向发现”中单行说明依据。
-   - **standard/architecture，或任一判据缺失/不可判定** → 委派 \`review\` 场景（\`review_intensity: full\`）：9 维全量执行，不得因某维度未在需求中明确提及而跳过性能、安全、边界、可靠性或兼容性审查。
+   - **audit（默认档）**：低风险代码改动且机械证据齐全（原 intake complexity=trivial 归入本档）→ 委派 \`review\` 场景（\`review_intensity: audit\`）：以审查包逐条核对验收矩阵——证据是否对应当前 state_head/diff_scope、命令与退出码是否真实覆盖准则、有无自相矛盾、范围外改动或未覆盖准则；按风险标签抽查源码/证据，仅在证据缺失、可疑或高风险处重跑单条命令；不重复执行主流程已完成且新鲜的测试、构建、格式与影响面查询。需求与计划、正确性与回归、验证与证据三维必查，其余维度按 diff 实际触及面映射，未触及维度在“负向发现”中单行说明依据。
+   - **full（高风险）**：命中任一高风险项，或任一判据缺失/不可判定 → 委派 \`review\` 场景（\`review_intensity: full\`）：9 维全量执行，不得因某维度未在需求中明确提及而跳过性能、安全、边界、可靠性或兼容性审查。高风险项：公共 API 或导出契约、配置 schema、OpenCode 宿主 API 兼容、权限或安全边界、并发/异步/状态机、数据持久化或迁移、跨模块影响、大 diff（超过 8 个文件或 300 行变更，阈值为单一来源常量）、证据缺口或无法核验、前轮 UNCERTAIN、intake complexity=architecture。
    - 任何分级都保留 graded 契约（PASS/WARN/FAIL）、首次独立会话、同任务复审复用会话与 BLOCKER/UNCERTAIN 处置语义；不存在零审查放行路径。
    - **会话复用**：记录首次正式 Review 返回的 Oracle sessionID。首次审查新建会话；同一任务因 BLOCKER 修复进入复审时，使用 \`subagent({ agent: "oracle", sessionID, ... })\` 续接该任务会话，Brief 标明第 N 轮复审并附上一轮完整 BLOCKER 清单与修复后的新证据；要求 Oracle 基于当前 state_head 与 diff_scope 重新读取核验，不得沿用旧 verdict。跨任务、需求或范围变化、会话失效/缺失/不可用时新建 Oracle 会话，不得以复用为由跳过审查。review_loop 关闭时不复审，不适用。
 7. **完成审计**——Review/Completion Audit 只在正式 Review 中执行；已知声明未经验证时，不得进入 Finish。
@@ -101,10 +101,11 @@ Review 是 Execute 完成后的正式审查阶段；Intake、discuss、Plan 和 
 
 ## 审查职责
 
-Review 的正式审查由 Oracle 只读执行，不修改代码、不运行 task；测试和基础验证由 Review 主流程执行后作为证据交给 Oracle。Oracle 必须消费完整 Oracle Brief（以路径引用与不超过 3 行的短摘要为主，内联不承载长文本）；SDD 开启时提供适用的落盘审核产物，关闭时提供结构化会话摘要，并由 Oracle 独立核验实际文件和 diff。未生成的可选阶段产物不因缺席自动构成缺口，无法核验的关键依据仍须标记信息缺口。Sisyphus 不得以 Oracle 自报结论替代对证据、范围和回退清单的核验。SDD 开启时报告写入 \`.oceanus/review/<YYYY-MM-DD>-<需求名>-review-v1.md\`（时间、需求名和 Review 版本均沿用本轮任务标识）；SDD 关闭时 review 结论在会话内呈现，不落盘。
+Review 的正式审查由 Oracle 只读执行，不修改代码、不运行 task；测试和基础验证由 Review 主流程执行后作为证据交给 Oracle。Oracle 必须消费完整 Oracle Brief（审查包：验收矩阵与证据命令/退出码/新鲜度、state_head、diff_scope、changedFiles/changedSymbols、影响面、路由结果与风险标签、相关路径；以路径引用与不超过 3 行的短摘要为主，内联不承载长文本）；SDD 开启时提供适用的落盘审核产物，关闭时提供结构化会话摘要，并由 Oracle 独立核验实际文件和 diff。未生成的可选阶段产物不因缺席自动构成缺口，无法核验的关键依据仍须标记信息缺口。Sisyphus 不得以 Oracle 自报结论替代对证据、范围和回退清单的核验。SDD 开启时报告写入 \`.oceanus/review/<YYYY-MM-DD>-<需求名>-review-v1.md\`（时间、需求名和 Review 版本均沿用本轮任务标识）；SDD 关闭时 review 结论在会话内呈现，不落盘。
 
 - **Sisyphus** 负责准备 Brief、运行基础验证、核对 Oracle 证据、组织 BLOCKER 回退和阶段交接。
 - **@oracle** 负责每次 Review 的独立正式审查，必须覆盖正确性、边界、性能、安全、可靠性、兼容性、可维护性和证据质量。
+- **audit 档抽核边界**：Oracle 默认只读审查包与 diff，按需抽样读取源码/证据；不重复执行主流程已完成且新鲜的测试、构建、格式与影响面查询，仅在证据缺失、可疑或高风险处重跑单条命令或深查。
 - **调研复用边界**：首次正式 Review 使用新的 Oracle 会话；同一任务因 BLOCKER 修复进入复审时复用该任务的 Oracle 会话（携带其 sessionID），跨任务、需求或范围变化或会话不可用时新建。会话内已回收的调研事实和前轮发现可注入 Brief 作为未验证线索，但每条结论依据必须来自当前 state_head 与 diff_scope 的新鲜证据，由 Oracle 重新核验，不得沿用旧 verdict（含前轮 PASS/WARN/FAIL）。
 - **Oracle 不是实现 agent**——只读输出 graded 审查结论；不得修改代码、运行 task 或替代用户批准。
 - **咨询性发现不会转移职责**——如果某项发现仅检查实现是否偏离 plan，将其记录为咨询性发现，并保持上述主要审查职责不变。
@@ -118,7 +119,7 @@ Review 的正式审查由 Oracle 只读执行，不修改代码、不运行 task
 逐条覆盖 \`requirements acceptance criteria\`、\`edge_coverage\`（每个 \`specified/backstop\` 边界有证据，\`dismissed/deferred\` 有理由）、Plan 每个 Task \`acceptance criteria\`、可观察行为（\`truths\` 逐条核验：每个可观察行为有当前证据）、禁止行为（\`prohibitions\` 逐条核验：没有违规证据）、锁定决策（\`D-ID\` 覆盖核验：每个锁定决策有证据证明其完整交付，排除项未混入）、代码格式审查、以及测试、构建、\`real-surface\` 证据；每条 \`evidence\` 至少记录 \`command\`、\`exit_code\`、\`executed_at\`、\`state_head\`、\`diff_scope\`、\`covers\` 和 \`freshness\`；缺口必须具体指出缺哪个准则和证据，BLOCKER 回退 Execute，UNCERTAIN 阻塞并请求用户决策，WARNING 记录后可继续，不得只写 \`review failed\`。browser_verify 开启的前端任务：复审此类 truths 前先加载 browser skill。CLI 记录命令与真实退出码；MCP/宿主以工具名和脱敏操作填 command，exit_code 标不适用，另记返回状态、预期与实测断言、时间、适用的可读截图路径，不伪造退出码。浏览器验证降级任务（\`browser_verify: degraded\`）的渲染类验收证据缺口按 UNCERTAIN 处理并请求用户决策，不得默认通过。
 ## 完成审计（覆盖矩阵）
 
-本节定义审计流程与缺口处置；矩阵格式以上一节「完成矩阵（固定格式）」为唯一标准，不重复构建第二份矩阵。在接受任何任务或场景确实完成之前，执行完成审计：将每项成功标准作为一行，将收集到的证据作为这些行的覆盖情况。完成度审计可用 oracle completion-audit 场景（条件触发）执行独立门禁判定；本矩阵由 Review 主流程先行构建与核查。
+本节定义审计流程与缺口处置；矩阵格式以上一节「完成矩阵（固定格式）」为唯一标准，不重复构建第二份矩阵。在接受任何任务或场景确实完成之前，执行完成审计：将每项成功标准作为一行，将收集到的证据作为这些行的覆盖情况。完成审计与正式 Review 的证据审计合并为一次，默认不再单独调用 oracle completion-audit 场景（六项判定已并入审查包核验；确需独立完成矩阵审计时仍可作为可选 advisory）；本矩阵由 Review 主流程先行构建与核查。
 
 1. **构建矩阵**——对于每个计划中的任务/场景，列出其成功标准（行）和收集到的证据（测试、人工 QA、CLI/实时输出、代码审查、构建产物）；从 discuss 复用 requirements、edge_coverage、truths、prohibitions 和 D-ID，不重新发明验收口径。
 2. **要求覆盖**——每项准则至少必须由一条可验证证据覆盖。没有证据的准则就是缺口。
@@ -136,7 +137,7 @@ Review 的正式审查由 Oracle 只读执行，不修改代码、不运行 task
 - [ ] 已执行完成审计：每项准则均有证据覆盖（矩阵全绿）
 
 ## 规则
-- Review 是阶段之间的必经步骤，且正式审查默认由 Oracle 执行；Completion Audit 可作为其完成矩阵核查的一部分。
+- Review 是阶段之间的必经步骤，且正式审查默认由 Oracle 执行；Completion Audit 与 Review 证据审计合并为一次，不再单独触发。
 - 除非最终状态发生变化，否则不要重复已有证据。
 - 如果某项发现无法验证，应明确说明不确定性，而不是自行假定。
 - **检索边界**：对变更入口与影响面，必须先用检索绑定的索引工具实际调用查询能力做独立验证，再核对源码，不能只重建索引；工具不可用或失败时记录降级证据后使用 grep/read/手工 diff，不因工具故障阻断审查。

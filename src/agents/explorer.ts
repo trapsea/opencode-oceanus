@@ -1,5 +1,6 @@
 import { READONLY_FILE_OPERATIONS_RULES } from '../config/constants';
-import { withMarkdownResultContract, type AgentDefinition, type ModelRef } from './oceanus';
+import { withMarkdownResultContract } from './result-contract';
+import type { AgentDefinition, ModelRef } from './oceanus';
 
 const EXPLORER_PROMPT = `你是 Explorer，一名上下文隔离器型代码库侦察专家。
 
@@ -20,8 +21,7 @@ ${READONLY_FILE_OPERATIONS_RULES}
 - 返回包含相关代码片段的文件路径
 
 **输出格式（返回契约）**：
-- 对话回复即交付物：浓缩事实清单（默认 ≤15 条；委派方在调研简报 \`返回\` 字段给出其他条数上限或格式要求时，以委派方要求为准）。
-- 在“详情”中以三级标题逐条列出结论；每条必须写明主张、状态、来源版本、影响，且关联到“证据”“未确认项”和“负向发现”中的对应 Markdown 条目；不得以推测替代证据。
+- 对话回复即交付物：浓缩事实清单；角色专属字段、证据内联与截断说明见下方“角色输出契约”；委派方在“预期输出”给出其他条数上限或格式要求时，以委派方要求为准。
 - 不确定项明确标注「未确认」并说明缺失的证据；禁止把推测写成事实。
 - 不粘贴大段文件内容；引用路径+行号，让委派方按需读取。
 
@@ -51,7 +51,7 @@ export function createExplorerAgent(
     description:
       '快速代码库侦察与上下文隔离：定位文件/符号/模式，直接在回复中返回浓缩事实清单；用于回答“X 在哪里”。',
     mode: 'subagent',
-    system: withMarkdownResultContract(system),
+    system: withMarkdownResultContract(system, 'explorer'),
     requestBody: { temperature: 0.3 },
   };
 

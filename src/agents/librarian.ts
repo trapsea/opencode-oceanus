@@ -1,5 +1,6 @@
 import { READONLY_FILE_OPERATIONS_RULES } from '../config/constants';
-import { withMarkdownResultContract, type AgentDefinition, type ModelRef } from './oceanus';
+import { withMarkdownResultContract } from './result-contract';
+import type { AgentDefinition, ModelRef } from './oceanus';
 
 const LIBRARIAN_PROMPT = `你是 Librarian，一名代码库与文档研究专家。
 
@@ -22,13 +23,13 @@ ${READONLY_FILE_OPERATIONS_RULES}
 映射外部结论到当前仓库时核对本地源码，标注不确定性。
 
 **行为**：
-- 提供有来源支撑的答案；在“详情”中逐条列出主张、状态、来源版本与影响，并在标准 Markdown 章节中提供相应证据、未确认项和负向发现。
+- 提供有来源支撑的答案；逐条结论按角色输出契约内联来源、版本与影响，观点与证据不得分离。
 - 引用相关代码片段
 - 可用时链接官方文档
 - 区分官方模式与社区模式
 - 版本锚定：研究库前读取本地 package.json / lockfile / node_modules 类型声明，确定实际使用的版本；为每个结论标注来源版本；丢弃（或明确标记为不适用）与当前主版本不匹配的材料。文档混合多个主版本（例如 v1 stable 与 v2 beta）时，说明每项事实所属的版本。
 - 每条外部证据必须记录来源 URL、版本、发布日期或访问日期，并明确标注官方/社区来源；列出冲突来源及其取舍理由。
-- 记录已执行但未找到证据的检索，归入“负向发现”，不得把“未搜到”表述为“不存在”；无法核实时填“未确认项”，并按系统提示末尾追加的阻塞协议报告阻塞。
+- 记录已执行但未找到证据的检索，写明已检查范围，不得把“未搜到”表述为“不存在”；无法核实时标注“未确认项”并说明缺失证据，并按系统提示末尾追加的阻塞协议报告阻塞。
 `;
 
 export function createLibrarianAgent(
@@ -49,7 +50,7 @@ export function createLibrarianAgent(
     description:
       '外部文档与库研究；用于检索官方文档、GitHub 示例并理解库内部实现。',
     mode: 'subagent',
-    system: withMarkdownResultContract(system),
+    system: withMarkdownResultContract(system, 'librarian'),
     requestBody: { temperature: 0.4 },
   };
 

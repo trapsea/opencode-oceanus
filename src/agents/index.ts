@@ -20,6 +20,7 @@ import {
   createOceanusAgent,
 } from './oceanus';
 import { CHILD_BLOCKING_PROTOCOL } from './protocol';
+import { withCoreResultContract } from './result-contract';
 
 export type { AgentDefinition } from './oceanus';
 const CHILD_BLOCKING_RULE = `\n${CHILD_BLOCKING_PROTOCOL}\n`;
@@ -97,7 +98,11 @@ function applyOverrides(
     agent.color = override.color;
   }
   if (override.prompt) {
-    agent.system = override.prompt;
+    let next = override.prompt;
+    if (override.promptContract === 'core' && isSubagent(agent.name)) {
+      next = `${withCoreResultContract(next)}${CHILD_BLOCKING_RULE}`;
+    }
+    agent.system = next;
   }
   if (override.displayName) agent.displayName = override.displayName;
   if (override.options) {
@@ -138,7 +143,7 @@ export function createAgents(
     .map(([name, factory]) => {
       const override = getAgentOverride(config, name);
       const model = getPrimaryModelFromOverride(override);
-      const agent = factory(model, override?.prompt);
+      const agent = factory(model);
 
        if (!override?.prompt && agent.system) agent.system += CHILD_BLOCKING_RULE;
 
@@ -159,7 +164,7 @@ export function createAgents(
   const oceanusOverride = getAgentOverride(config, 'oceanus');
   const oceanus = createOceanusAgent(
     getPrimaryModelFromOverride(oceanusOverride),
-    oceanusOverride?.prompt,
+    undefined,
     undefined,
     disabled,
   );
@@ -175,7 +180,7 @@ export function createAgents(
   if (!sisyphusDisabled) {
     sisyphus = createSisyphusAgent(
       getPrimaryModelFromOverride(sisyphusOverride),
-      sisyphusOverride?.prompt,
+      undefined,
       undefined,
       disabled,
     );
@@ -192,7 +197,7 @@ export function createAgents(
   if (!prometheusDisabled) {
     prometheus = createPrometheusAgent(
       getPrimaryModelFromOverride(prometheusOverride),
-      prometheusOverride?.prompt,
+      undefined,
       undefined,
     );
     if (prometheusOverride) {
