@@ -2504,7 +2504,13 @@ export default plugin.defineWindow((ctx) => {
     }
     let st = activeState!;
     if (!st.started) ensureLoaded(st);
-    const memoVersion = `${changed.Version()}:${st.directory ?? ""}:${st.started}:${st.loading}:${st.loaded}:${st.busy}:${st.view}:${st.scope}:${st.expandedAgent ?? ""}:${st.agentTab}:${st.effectiveOpen}:${st.orchOpen}:${st.runtimeOpen}:${st.customEditId ?? ""}:${st.message}:${st.messageTone}:${st.error}`;
+    // Editor versions include text, selection, composition and focus; reading them
+    // also registers the host's reactive dependencies even on a memo cache hit.
+    const editorVersions = [
+      presetNameEditor, agentModelEditor, agentPromptEditor, agentOrchEditor,
+      customIdEditor, customNameEditor, customDescEditor, customInstrEditor, customOutputEditor,
+    ].map((editor) => editor.Version()).join(":");
+    const memoVersion = `${changed.Version()}:${editorVersions}:${st.directory ?? ""}:${st.started}:${st.loading}:${st.loaded}:${st.busy}:${st.view}:${st.scope}:${st.expandedAgent ?? ""}:${st.agentTab}:${st.effectiveOpen}:${st.orchOpen}:${st.runtimeOpen}:${st.customEditId ?? ""}:${st.message}:${st.messageTone}:${st.error}`;
     return view.Memo("oceanus-settings", memoVersion, () => {
       if (!st.draft?.files) {
         if (st.error) return ui.col({ key: "oceanus-root", w: "full", gap: 12 }, [renderError(st)]);

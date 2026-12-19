@@ -8,7 +8,7 @@
 
 | 项目 | 当前值 | 证据 |
 |---|---|---|
-| 插件包 | `opencode-oceanus@1.4.0` | `package.json:2-4` |
+| 插件包 | `opencode-oceanus@1.4.1` | `package.json:2-4` |
 | OpenCode 插件 API | `@opencode/plugin@2.6.4`，精确锁定（编译基线；含 GUI contract 1.22 类型与 RPC 类型） | `package.json`、`bun.lock` |
 | OpenCode schema | `@opencode/schema@2.6.4`，精确锁定 | `package.json`、`bun.lock` |
 | OpenCode client（类型） | `@opencode/client@2.6.4`，显式 devDependency（`tui.tsx` 的 `SessionStatus` 类型消费） | `package.json`、`bun.lock` |
@@ -21,6 +21,11 @@
 | 入口 | 服务端 CLI `dist/index.js`，TUI `dist/tui.js`，Desktop GUI `gui/plugin.toml`（`exports["./gui-experimental"]`） | `package.json` exports、`gui/plugin.toml` |
 
 锁定版本不是宿主版本号映射。升级时应同时检查 `package.json`、`bun.lock`、安装后的类型声明和真实 OpenCode Host，而不是只替换 beta 编号；**升 2.0 正式版需整体迁 `@opencode/*` 新 scope**（包坐标 + import 路径）。
+
+## 1.4.0 → 1.4.1：Desktop GUI 设置页输入框修复（2026-12-19）
+
+- **修复设置页输入框无法点击/编辑**：`gui/init.ts` 中 `renderSettingsPage` 的 `view.Memo("oceanus-settings", memoVersion, ...)` 版本串此前只包含 `changed.Version()` 与状态字段，未纳入编辑器实例版本；宿主缓存命中时不会重渲染，导致焦点、选区或输入法状态变化无法生效。现把 9 个 `ctx.CreateEditor` 实例的 `editor.Version()` 纳入 `memoVersion`，并按 `@opencode/plugin@2.6.4` 的 `Editor` 类型契约（`Version()` 随文本、选区、输入法组合与焦点变化，同时注册宿主响应式依赖）使缓存正确失效。
+- **测试**：`src/gui/gui-plugin.test.ts` 的模拟宿主 `Memo` 改为按 `version` 缓存，新增焦点/选区变化缓存失效断言与编辑器文本修改重渲染断言；`bun run check` 通过（732 项测试、3401 次断言）。
 
 ## 1.3.0 → 1.4.0：OpenCode Desktop GUI 与 2.6.4 基线（2026-12-19）
 

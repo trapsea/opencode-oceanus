@@ -101,6 +101,7 @@ function mockSignal() {
 function mockEditor(initial: string) {
   const changed = mockSignal();
   let text = initial;
+  let stateVersion = 0;
   return {
     Text: () => text,
     SetText(next: string) {
@@ -108,7 +109,10 @@ function mockEditor(initial: string) {
       text = next;
       changed.Fire(next);
     },
-    Version: () => changed.Version(),
+    Version: () => changed.Version() + stateVersion,
+    simulateSelectionOrFocusChange() {
+      stateVersion += 1;
+    },
     Changed: changed,
     Focus() {},
     Blur() {},
@@ -302,8 +306,15 @@ describe("OpenCode Desktop GUI 插件（模拟宿主）", () => {
     findNode(settingButton, (node) => node.props?.key === "oceanus-open-settings").props.onPress();
     expect(opened).toEqual(["oceanus", "oceanus"]);
 
+    const memo = new Map<string, { version: string; node: MockNode }>();
     const view = {
-      Memo: (_key: string, _version: string, build: () => MockNode) => build(),
+      Memo: (key: string, version: string, build: () => MockNode) => {
+        const cached = memo.get(key);
+        if (cached?.version === version) return cached.node;
+        const node = build();
+        memo.set(key, { version, node });
+        return node;
+      },
       Handler: (callback: any) => callback,
     };
     const flush = async () => {
@@ -322,6 +333,14 @@ describe("OpenCode Desktop GUI 插件（模拟宿主）", () => {
     let text = allText(tree);
     expect(text).toContain("用户默认");
     expect(text).toContain("当前项目");
+    // 焦点、选区或输入法状态变化也必须使缓存失效，且不依赖 Changed 信号。
+    for (const editor of editors) {
+      const previous = tree;
+      editor.simulateSelectionOrFocusChange();
+      tree = render();
+      expect(tree === previous).toBe(false);
+      expect(render()).toBe(tree);
+    }
     expect(text).toContain("最终生效配置");
     expect(text).toContain("预设：fast");
     expect(allNodes(tree).some((node) => node.props?.key === "preset-card")).toBe(true);
@@ -401,7 +420,10 @@ describe("OpenCode Desktop GUI 插件（模拟宿主）", () => {
     byKey(tree, "stage-review-remove").props.onPress();
     tree = render();
     expect(allNodes(byKey(tree, "workflow-card")).some((node) => node.props?.key === "stage-review")).toBe(false);
+    const beforeEditorChange = tree;
     byKey(tree, "custom-stage-id").props.editor.SetText("security-review");
+    tree = render();
+    expect(tree).not.toBe(beforeEditorChange);
     byKey(tree, "custom-stage-name").props.editor.SetText("安全评审");
     byKey(tree, "custom-stage-description").props.editor.SetText("检查权限边界");
     byKey(tree, "custom-stage-instructions").props.editor.SetText("输出威胁模型与缓解措施。");
