@@ -8,7 +8,7 @@
 
 | 项目 | 当前值 | 证据 |
 |---|---|---|
-| 插件包 | `opencode-oceanus@1.4.1` | `package.json:2-4` |
+| 插件包 | `opencode-oceanus@1.4.2` | `package.json:2-4` |
 | OpenCode 插件 API | `@opencode/plugin@2.6.4`，精确锁定（编译基线；含 GUI contract 1.22 类型与 RPC 类型） | `package.json`、`bun.lock` |
 | OpenCode schema | `@opencode/schema@2.6.4`，精确锁定 | `package.json`、`bun.lock` |
 | OpenCode client（类型） | `@opencode/client@2.6.4`，显式 devDependency（`tui.tsx` 的 `SessionStatus` 类型消费） | `package.json`、`bun.lock` |
@@ -21,6 +21,13 @@
 | 入口 | 服务端 CLI `dist/index.js`，TUI `dist/tui.js`，Desktop GUI `gui/plugin.toml`（`exports["./gui-experimental"]`） | `package.json` exports、`gui/plugin.toml` |
 
 锁定版本不是宿主版本号映射。升级时应同时检查 `package.json`、`bun.lock`、安装后的类型声明和真实 OpenCode Host，而不是只替换 beta 编号；**升 2.0 正式版需整体迁 `@opencode/*` 新 scope**（包坐标 + import 路径）。
+
+## 1.4.1 → 1.4.2：Desktop GUI 重新读取配置按钮（2026-12-20）
+
+- **新增顶部“重新读取配置”入口**：`gui/init.ts` 在配置范围工具条新增 `oceanus-reload` 按钮（文案“重新读取配置”），点击调用 `refreshAll` 重新读取用户/项目配置并刷新模型目录与运行时提示词；有未保存修改或忙碌时禁用，并给出原因提示。移除底部操作栏中重复的“重新读取”按钮，错误页的重试按钮继续保留。
+- **测试**：`src/gui/gui-plugin.test.ts` 新增顶部按钮文案、可用状态以及点击后再次调用 `snapshot` RPC 的断言。
+- **流程修复**：包含 `oceanus-discuss` 澄清流程的章节编号修正（`src/skills/oceanus-discuss.ts`）。
+- **验证**：`bun run check` 通过（732 项测试、3404 次断言，类型检查、构建与 dist 校验通过）。
 
 ## 1.4.0 → 1.4.1：Desktop GUI 设置页输入框修复（2026-12-19）
 

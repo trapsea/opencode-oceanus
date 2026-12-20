@@ -2547,6 +2547,20 @@ export default plugin.defineWindow((ctx) => {
             }),
             ui.spacer(),
             ui.pill({ text: pending > 0 ? `${pending} 项待保存` : "无未保存修改" }),
+            ui.button({
+              key: "oceanus-reload",
+              text: "重新读取配置",
+              size: "small",
+              variant: "outline",
+              disabled: pending > 0 || st.busy,
+              help:
+                pending > 0
+                  ? "有未保存修改，请先预览保存或撤销修改后再重新读取。"
+                  : "重新从磁盘读取用户与项目配置，并刷新模型目录和运行时提示词。",
+              onPress: () => {
+                void refreshAll(st);
+              },
+            }),
           ]),
           ui.tabs({
             key: "oceanus-view-tabs",
@@ -2605,16 +2619,6 @@ export default plugin.defineWindow((ctx) => {
           ui.row({ w: "full", gap: 8, align: "center", wrap: true }, [
             ui.text(pending > 0 ? `${pending} 项待保存` : "无未保存修改", HINT),
             ui.spacer(),
-            ui.button({
-              key: "oceanus-reload",
-              text: "重新读取",
-              size: "small",
-              variant: "outline",
-              disabled: pending > 0 || st.busy,
-              onPress: () => {
-                void refreshAll(st);
-              },
-            }),
             ui.button({
               key: "oceanus-discard",
               text: "撤销修改",

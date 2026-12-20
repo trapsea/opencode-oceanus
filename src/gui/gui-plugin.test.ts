@@ -344,6 +344,15 @@ describe("OpenCode Desktop GUI 插件（模拟宿主）", () => {
     expect(text).toContain("最终生效配置");
     expect(text).toContain("预设：fast");
     expect(allNodes(tree).some((node) => node.props?.key === "preset-card")).toBe(true);
+    // 顶部工具条提供“重新读取配置”按钮，并触发新的 snapshot 读取。
+    const snapshotCallsBeforeReload = rpcCalls.filter((call) => call.method === "snapshot").length;
+    const reloadButton = byKey(tree, "oceanus-reload");
+    expect(reloadButton.props.text).toBe("重新读取配置");
+    expect(reloadButton.props.disabled).toBe(false);
+    reloadButton.props.onPress();
+    await flush();
+    tree = render();
+    expect(rpcCalls.filter((call) => call.method === "snapshot").length).toBe(snapshotCallsBeforeReload + 1);
     // 预设 Agent 卡片展示用户预设 oracle 的模型。
     expect(allText(byKey(tree, "agent-oracle"))).toContain("example/user");
 

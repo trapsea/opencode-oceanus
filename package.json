@@ -1,6 +1,6 @@
 {
   "name": "opencode-oceanus",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "OpenCode v2 plugin that registers the Oceanus agent orchestrator and specialist agents, with a Desktop GUI settings page",
   "type": "module",
   "main": "dist/index.js",

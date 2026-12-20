@@ -190,6 +190,7 @@ CLI 插件和 TUI 插件使用**同一个包名/目录**。主入口 `opencode-o
   - **工作流**：编辑当前作用域顶层 `workflow`：`sdd`/`tdd`/`review_loop`/`browser_verify` 三态（每次询问/强制开启/关闭）、内置阶段任意裁剪与重排、添加/编辑自定义阶段（由 Sisyphus 执行）。
   - **最终生效配置**：按已保存的两层配置合并展示模型、变体、提示词来源、禁用状态、合并后的工作流特性与阶段顺序；不含未保存草稿。
   - **预览后保存**：变更先经服务端 dry-run 预览，再确认保存；保存前重新读取两层配置检测外部修改冲突。
+  - **重新读取配置**：顶部配置范围工具条提供“重新读取配置”按钮，重新读取用户/项目配置并刷新模型目录与运行时提示词（有未保存修改时禁用）。
 - **配置范围与文件规则**：用户默认 / 当前项目分别对应 `~/.config/opencode/opencode-oceanus.jsonc`（也兼容 `OPENCODE_CONFIG_DIR`/`XDG_CONFIG_HOME` 与已有 `.json`）和 `<项目>/.opencode/opencode-oceanus.jsonc`（已有 `.json` 则原位更新）。写入使用 `jsonc-parser` 局部编辑，保留注释、缩进、换行、尾逗号和未管理的字段；没有文件时首次保存才新建 `.jsonc`。项目作用域取自当前会话或 composer 的项目目录；没有项目上下文时仅可编辑用户默认配置。
 - **生效方式**：保存后服务端通过现有配置指纹监听热重载 Agent 与阶段 Skills（通常 2 秒内）；已有会话的旧提示词建议在新会话中验证。
 - **实现边界**：GUI 文件夹（`gui/init.ts`、`gui/config.ts`）只做界面与预览逻辑；文件读写、JSONC 校验/局部编辑、模型目录与运行时提示词查询由服务端 RPC `opencode-oceanus`（`snapshot` / `catalog` / `prompts` / `apply`）完成。本地开发时若要同时加载 Desktop GUI 部分，`plugins` 应指向包含 `package.json`、`dist/` 与 `gui/` 的包根目录（按官方包 `exports` 规则解析各入口），或使用已发布 npm 包；仅指向 `dist/` 目录时只能加载服务端/TUI 入口。
