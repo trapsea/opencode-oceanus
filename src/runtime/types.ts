@@ -174,6 +174,14 @@ export interface PromptInputLike {
 }
 
 /**
+ * 宿主模型目录域的最小契约（`ctx.model.list`）。
+ * 用于 `/oceanus-config` 实时识别当前可用模型；旧宿主缺失时按 undefined 探测降级。
+ */
+export interface ModelDomainLike {
+  list?: (input?: { location?: { directory?: string } }) => unknown | Promise<unknown>;
+}
+
+/**
  * v2 插件 setup ctx 的最小结构（仅含本插件使用的域）。
  *
  * 生产代码在 `src/index.ts` 中以 `ctx as unknown as PluginSetupContext` 注入真实
@@ -224,6 +232,8 @@ export interface PluginSetupContext {
   };
   tool: ToolingContext['tool'];
   mcp: MCPDomainLike;
+  /** 模型目录域（新版宿主提供；旧宿主可能缺失）。 */
+  model?: ModelDomainLike;
 }
 
 /** v2 事件总线中 session.created 的真实 payload 形状。 */

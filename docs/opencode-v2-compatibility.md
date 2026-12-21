@@ -8,7 +8,7 @@
 
 | 项目 | 当前值 | 证据 |
 |---|---|---|
-| 插件包 | `opencode-oceanus@1.4.2` | `package.json:2-4` |
+| 插件包 | `opencode-oceanus@1.4.3` | `package.json:2-4` |
 | OpenCode 插件 API | `@opencode/plugin@2.6.4`，精确锁定（编译基线；含 GUI contract 1.22 类型与 RPC 类型） | `package.json`、`bun.lock` |
 | OpenCode schema | `@opencode/schema@2.6.4`，精确锁定 | `package.json`、`bun.lock` |
 | OpenCode client（类型） | `@opencode/client@2.6.4`，显式 devDependency（`tui.tsx` 的 `SessionStatus` 类型消费） | `package.json`、`bun.lock` |
@@ -28,6 +28,15 @@
 - **测试**：`src/gui/gui-plugin.test.ts` 新增顶部按钮文案、可用状态以及点击后再次调用 `snapshot` RPC 的断言。
 - **流程修复**：包含 `oceanus-discuss` 澄清流程的章节编号修正（`src/skills/oceanus-discuss.ts`）。
 - **验证**：`bun run check` 通过（732 项测试、3404 次断言，类型检查、构建与 dist 校验通过）。
+
+## 1.4.2 → 1.4.3：`/oceanus-config` 通过 models.dev API 解析最新模型（2026-12-21）
+
+- **models.dev 实时目录**：`oceanus_config_generate` 在调用时请求 `https://models.dev/api.json`（`OCEANUS_MODELS_DEV_URL` 可覆盖），解析 `release_date` / `reasoning_options`（→ variants）/ `tool_call` / `status`，按 provider 自动选取最新主力 / 轻量模型并生成用户级 preset；`/oceanus-config` 指令只列当前可用厂商，不携带具体模型 ID，不再依赖 `src/config/vendor-blueprints.ts` 的固定模型 ID。
+- **宿主模型目录合并**：通过 `ctx.model.list()` 限定当前可用 provider；对 `models.dev` 中未收录的自定义 provider（如 `company`）及宿主独有模型条目（如 fast 派生模型）回退宿主目录补齐。`models.dev` 不可用/超时时回退宿主目录；两者都不可用或旧宿主无此 API 时回退内置 blueprint（fail-open）。
+- **模型字段解析**：真实 `Model.Info` 中 `id` 是可选择的模型标识（例如 `gpt-6.3-astra-fast`），`modelID` 可能是基础模型 ID（`gpt-6.3-astra`）；宿主目录解析以 `id` 优先，避免 fast 变体与基础模型被去重合并。按 `type`、`enabled`、`status`、`capabilities.tools` 过滤可用聊天模型。
+- **显式模型覆盖**：`oceanus_config_generate` 支持可选 `primaryModel` / `lightModel`（`provider/model` 或当前厂商下模型 id）校验并覆盖自动选取结果；自定义 preset 名称可用显式模型创建。
+- **GUI 设置页未变更**：`catalog` RPC 仍调用 `ctx.model.list()` 读取模型与 variants；本次仅影响命令与生成工具。
+- **验证**：`bun run check` 通过（774 项测试、3617 次断言，类型检查、构建与 dist 校验通过）。
 
 ## 1.4.0 → 1.4.1：Desktop GUI 设置页输入框修复（2026-12-19）
 

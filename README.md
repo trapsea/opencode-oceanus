@@ -51,7 +51,7 @@ npm install -g @opencode/cli
 | `fixer` | Fixer执行（大批量并行机械实现，需满足Fixer三条件） | subagent |
 | `observer` | 视觉 / 多媒体分析（**默认启用**，需要视觉模型） | subagent |
 
-`explorer`、`librarian`、`oracle` **只读**，不写任何文件、不委派、不执行 task（调研结果在回复中按角色输出契约结构化返回：最小核心章节 + 角色专属字段，可选章节按需，不落盘）；`observer` 默认启用（需要视觉模型；无视觉模型时可经 `disabled_agents` 显式禁用）。`prometheus` 是受限主 agent：用户直接切换开启研究/规划会话，产出喂给执行的研究结论与可执行方案；与 `oceanus`/`sisyphus`/`oracle` 同属 preset 主力档（内置厂商 blueprint 会为其分配主力模型；未配置 preset 时跟随会话模型，可用 `agents.prometheus.model` 单独指定）。
+`explorer`、`librarian`、`oracle` **只读**，不写任何文件、不委派、不执行 task（调研结果在回复中按角色输出契约结构化返回：最小核心章节 + 角色专属字段，可选章节按需，不落盘）；`observer` 默认启用（需要视觉模型；无视觉模型时可经 `disabled_agents` 显式禁用）。`prometheus` 是受限主 agent：用户直接切换开启研究/规划会话，产出喂给执行的研究结论与可执行方案；与 `oceanus`/`sisyphus`/`oracle` 同属 preset 主力档（内置厂商 blueprint 或实时模型目录会为其分配主力模型；未配置 preset 时跟随会话模型，可用 `agents.prometheus.model` 单独指定）。
 
 ### Oracle：正式 Review 审查与按需顾问
 
@@ -252,7 +252,7 @@ Agent 负责路由、委派和阶段推进；Skill 负责阶段契约、输入/�
 | `ast_grep_search` | 按 AST 语法模式搜索 | 只读；支持 `$VAR` / `$$$` 元变量、语言、路径、glob、上下文；受匹配数与输出字节上限、超时保护 |
 | `ast_grep_replace` | 按 AST 语法模式替换 | **默认 dry-run**（只预览不改写）；显式 `dryRun: false` 才真正写入；只改写工作区内的文件 |
 | `clipboard_image` | 读取剪贴板图片并保存为文件 | 优先 PNG，返回绝对路径；用于把用户粘贴/截图的图片交给 @observer 做视觉分析 |
-| `oceanus_config_generate` | 把内置厂商 blueprint 生成（或覆盖）为用户级 preset | `/oceanus-config` 对话流程的确定性写入端 |
+| `oceanus_config_generate` | 读取当前 OpenCode 模型目录，把最新模型生成（或覆盖）为用户级 preset | `/oceanus-config` 对话流程的确定性写入端；旧宿主不支持模型目录时回退内置厂商 blueprint |
 
 ### 内置 Hook
 
@@ -436,14 +436,20 @@ Sisyphus 执行时还会为每个计划维护任务级进度 ledger：`.oceanus/
 
 对话式命令：把「批量询问统计范围（时间范围 + 分支）→ 只读采集提交 → 判定 AI/人工（`[AI]` 前缀为最高优先判定依据，兼容 author 名 `AI-Gen(...)`、`ai-gen@company.com` 等旧格式）→ 按开发者/模块统计 → 输出 Markdown 报告」的工作流指令注入当前会话。全程只读（`git log` / `git show --numstat`），隐藏目录与 Markdown 文档不计入代码产出，统计必须基于真实命令输出。命令经 `session.prompt` 注入并触发 LLM turn（宿主能力缺失时降级为 synthetic 回执提示）。
 
-### `/oceanus-config`：模型厂商 preset 初始化
+### `/oceanus-config`：模型 preset 初始化（自动识别最新模型）
 
 ```text
-/oceanus-config            # 列出内置厂商，多选生成 preset
-/oceanus-config 全部生成    # 附加补充要求
+/oceanus-config              # 识别当前可用模型并生成默认厂商 preset
+/oceanus-config 全部生成      # 附加补充要求（如额外厂商或指定模型）
 ```
 
-对话式命令：把「列出内置厂商 blueprint → question 多选 → 逐个生成用户级 preset → 可选激活」的工作流指令注入当前会话。写入动作由 `oceanus_config_generate` 工具确定性完成（原子写 + 临时文件 rename），不让 LLM 手写 JSON；无配置文件时默认按维护者常用厂商组合（`zai`、`openai`、`deepseek`、`ollama-cloud`、`opencode-go`）生成，其余内置 blueprint 可通过补充要求显式指定。
+对话式命令：把「识别当前可用厂商 → 调用工具实时解析最新模型并生成用户级 preset → 可选激活」的工作流指令注入当前会话。指令只列出可用厂商，不携带具体模型 ID；写入动作由 `oceanus_config_generate` 工具确定性完成（原子写 + 临时文件 rename），不让 LLM 手写 JSON。
+
+- **模型来源**：`oceanus_config_generate` 在调用时请求 models.dev API（`https://models.dev/api.json`，可用 `OCEANUS_MODELS_DEV_URL` 覆盖），解析 `release_date`、`reasoning_options`（→ variants）、`tool_call`、`status` 等字段，为每个当前可用 provider 自动选取最新主力/轻量模型；通过宿主 `ctx.model.list()` 限定当前可用 provider，并补齐自定义 provider（如 `company`）与宿主独有的 fast 派生模型。
+- **降级顺序**：models.dev 不可用或超时时回退宿主模型目录；两者均不可用时回退内置厂商 blueprint，保持旧宿主与离线环境兼容。
+- **默认初始化集合**：当前可用的 `zai`、`openai`、`deepseek`、`ollama-cloud`、`opencode-go`（按此顺序）；若这些厂商均不可用，则使用当前检测到的全部厂商。其余可用厂商（如自定义 provider）可通过补充要求显式指定生成。
+- **显式指定模型**：可在补充要求中指定模型，agent 会调用 `oceanus_config_generate` 的 `primaryModel` / `lightModel` 参数（`provider/model` 或当前厂商下的模型 id）覆盖自动选取结果；也可用显式模型创建自定义 preset。
+- **默认激活**：初始化完成且配置中没有激活 preset 时，优先推荐激活 `zai`（不可用时为该次默认集合的首个厂商）。
 
 
 ## 开发
@@ -475,7 +481,7 @@ bun run check         # 类型检查 + GUI 类型检查 + 全部测试 + 构建 
 │   ├── skills/         # sisyphus 六个阶段与支持型 skill（插件注入，安装无需拷贝）
 │   ├── tools/          # 核心工具（ast-grep / clipboard-image / oceanus-config-generate）
 │   ├── hooks/          # 运行时保护 Hook（apply-patch / json-error-recovery / tool-output-truncator / tool-loop-guard / secret-read-guard / planning-write-guard / image 处理）
-│   ├── config/         # jsonc 配置加载与 schema（paths / loader / schema / utils / constants / presets / vendor-blueprints / tool-matrix）
+│   ├── config/         # jsonc 配置加载与 schema（paths / loader / schema / utils / constants / presets / model-catalog / vendor-blueprints / tool-matrix）
 │   ├── commands/       # 插件命令（/preset、/git-commit、/ai-ratio、/oceanus-config）
 │   ├── gui/            # 桌面配置页服务端 RPC：config-core（校验/局部编辑）、config-store（磁盘/冲突）、rpc-service（模型/提示词/应用）
 │   ├── review/         # Oracle 审查场景注册表与 graded 协议（scenes / protocol）

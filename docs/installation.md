@@ -1,6 +1,6 @@
 # 安装指南
 
-`opencode-oceanus` 是 OpenCode v2 插件（npm 包名 `opencode-oceanus`，当前版本 1.4.2）。本文档面向两类读者：
+`opencode-oceanus` 是 OpenCode v2 插件（npm 包名 `opencode-oceanus`，当前版本 1.4.3）。本文档面向两类读者：
 
 - **人类用户**：按「安装步骤」逐节操作；
 - **AI 编码助手**（OpenCode / Claude Code / Cursor 等）：按「LLM 自动安装协议」自动解析并执行安装。
@@ -72,7 +72,7 @@ opencode --version
 npm view opencode-oceanus version
 ```
 
-预期输出：`1.4.2`（或更高）。
+预期输出：`1.4.3`（或更高）。
 
 ### STEP 3A：npm 包安装（推荐）
 
@@ -198,7 +198,7 @@ opencode
 | 项 | 命令 / 方式 | 预期 | 状态 |
 |---|---|---|---|
 | 宿主版本 | `opencode --version` | ≥ 2.0.10（实测 2.5.1） | ☐ |
-| npm 包可达 | `npm view opencode-oceanus version` | ≥ 1.4.2（路径 A/B 决策用） | ☐ |
+| npm 包可达 | `npm view opencode-oceanus version` | ≥ 1.4.3（路径 A/B 决策用） | ☐ |
 | 配置文件 | 读取 `opencode.jsonc` | 含 `plugins` 条目，语法有效 | ☐ |
 | agents 注册 | 启动 `opencode` 查看 agent 列表 | 出现 Oceanus agents | ☐ |
 | TUI sidebar | 启动 `opencode` 查看侧边栏 | Oceanus 面板（路径 C 除外） | ☐ |
@@ -214,7 +214,7 @@ opencode
 /oceanus-config
 ```
 
-多选内置厂商后由 `oceanus_config_generate` 工具原子写入用户级 `~/.config/opencode/opencode-oceanus.jsonc`；也可手工编辑该文件配置 `presets` / `agents` / `disabled_agents` 等（完整字段与合并优先级见 [README](../README.md#配置)）。
+命令会在 `oceanus_config_generate` 调用时请求 models.dev API（失败回退宿主 OpenCode 模型目录），按厂商自动解析当前最新主力/轻量模型，再由工具原子写入用户级 `~/.config/opencode/opencode-oceanus.jsonc`；离线且旧宿主不支持模型目录时回退内置厂商 blueprint。也可手工编辑该文件配置 `presets` / `agents` / `disabled_agents` 等（完整字段与合并优先级见 [README](../README.md#配置)）。
 
 ### ast-grep CLI（`ast_grep_search` / `ast_grep_replace`）
 

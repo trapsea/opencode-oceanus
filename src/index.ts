@@ -22,6 +22,8 @@ import { hasNativePluginUpdate, updateViaHost, waitForHostVersion } from './upda
 import { resolvePluginDirectory } from './runtime/host-adapter';
 import { createCleanupRunner, createHostCleanup, runOptionalStages } from './runtime/setup-stages';
 import { registerGuiRpc, type GuiRpcContext } from './gui/rpc-service';
+import { loadLiveModelCatalog } from './config/model-catalog';
+import { fetchModelsDevJson } from './config/models-dev';
 
 function toPermissions(
   permission: NonNullable<AgentOverrideConfig['permission']>,
@@ -164,6 +166,8 @@ export interface RunSetupOptions {
   /** 覆盖配置加载（测试注入；缺省 loadPluginConfig）。 */
   loadConfig?: (opts: { directory: string }) => PluginConfig;
   logger?: (message: string, meta?: Record<string, unknown>) => void;
+  /** 覆盖 models.dev API 拉取（测试注入；缺省 fetchModelsDevJson）。 */
+  fetchModelsDev?: () => unknown | Promise<unknown>;
 }
 
 /** 注册插件能力；各阶段独立容错。 */
@@ -182,6 +186,44 @@ export async function runSetup(
   // 仍可能只提供顶层 directory，最后才回退到 service 的 cwd。
   const directory = resolvePluginDirectory(ctx);
   const config = (options.loadConfig ?? loadPluginConfig)({ directory });
+  // 模型目录缓存（短 TTL）：/oceanus-config 指令注入与随后逐厂商调用
+  // oceanus_config_generate 共用一次 ctx.model.list()，避免重复拉取全量模型目录。
+  let modelCatalogCache: { expires: number; value: Promise<unknown> } | undefined;
+  const listHostModels = (): Promise<unknown> | undefined => {
+    if (typeof ctx.model?.list !== 'function') return undefined;
+    const now = Date.now();
+    if (!modelCatalogCache || modelCatalogCache.expires <= now) {
+      const list = ctx.model.list.bind(ctx.model);
+      const value = Promise.resolve().then(() =>
+        list(directory ? { location: { directory } } : undefined),
+      );
+      modelCatalogCache = { expires: now + 5000, value };
+      value.catch(() => {
+        if (modelCatalogCache?.value === value) modelCatalogCache = undefined;
+      });
+    }
+    return modelCatalogCache.value;
+  };
+  const fetchModelsDevSource = options.fetchModelsDev ?? (() => fetchModelsDevJson());
+  // models.dev 模型目录缓存（10 分钟）：/oceanus-config 指令注入与随后逐厂商
+  // 调用共享一次网络拉取，避免重复下载完整 models.dev 目录。
+  let modelsDevCache: { expires: number; value: Promise<unknown> } | undefined;
+  const fetchModelsDev = (): Promise<unknown> => {
+    const now = Date.now();
+    if (!modelsDevCache || modelsDevCache.expires <= now) {
+      const value = Promise.resolve().then(() => fetchModelsDevSource());
+      modelsDevCache = { expires: now + 10 * 60 * 1000, value };
+      value.catch(() => {
+        if (modelsDevCache?.value === value) modelsDevCache = undefined;
+      });
+    }
+    return modelsDevCache.value;
+  };
+  const loadLiveCatalog = () =>
+    loadLiveModelCatalog({
+      listHostModels: listHostModels,
+      fetchModelsDev,
+    });
   const agentRefreshState: AgentRefreshState = {
     managedNames: new Set(),
     configuredSettings: new Map(),
@@ -333,6 +375,7 @@ export async function runSetup(
         // 对话式厂商配置：注入工作流指令并触发 LLM turn（模式同 /git-commit）；
         // 由 oceanus_config_generate 工具完成确定性写入。session.prompt 缺失时
         // 降级为 synthetic 回执提示，不静默失败。
+        loadCatalog: loadLiveCatalog,
         prompt: async (sessionID, text, delivery) => {
           if (typeof ctx.session.prompt !== 'function') {
             throw new Error('宿主 session.prompt 能力不可用');
@@ -356,7 +399,7 @@ export async function runSetup(
     {
       name: 'tools',
       run: async () => {
-        await registerOceanusTools(ctx, config);
+        await registerOceanusTools(ctx, config, { loadCatalog: loadLiveCatalog });
       },
     },
 

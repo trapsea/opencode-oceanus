@@ -1,11 +1,13 @@
 /**
- * 内置厂商 blueprint：为 `/oceanus-config` 提供各家厂商的默认
- * agent → model/variant 映射，生成用户级配置中的 preset。
+ * 内置厂商 blueprint：为 `/oceanus-config` 提供旧宿主 / 离线 / 模型目录不可用
+ * 时的回退 agent → model/variant 映射。新版流程会优先通过 models.dev API
+ * 获取最新模型目录（回退宿主 `ctx.model.list()`）并按最新模型生成 preset
+ *（见 `models-dev.ts` 与 `model-catalog.ts`）。
  *
  * 数据来源：用户现有 opencode-oceanus.jsonc（zai/openai/deepseek/
  * ollama-cloud/opencode-go 逐字迁移，2026-09-10）+ 用户确认的默认建议
  * （default 同 ollama-cloud；aliyun/anthropic/gemini 为内置建议）。
- * 模型 ID 属可编辑数据，调整时只改本文件。
+ * 静态模型 ID 仅作回退数据，调整时只改本文件。
  *
  * agent 分层约定（沿用现有 jsonc 惯例）：
  * - 主力档：oceanus / sisyphus / prometheus / oracle（prometheus 与 oceanus 同模型）

@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-`opencode-oceanus` 是基于 OpenCode v2（2.0 正式版）插件 API 的 TypeScript/Bun 插件，当前包版本为 `1.4.2`。它注册 Oceanus 编排器、Sisyphus 六阶段工作流、专家 agents、内置 skills、工具、运行时 hooks、外部代码检索技能、TUI 入口、OpenCode Desktop GUI 设置页（contract 1.22）和自动更新能力。依赖 `@opencode/{plugin,schema}@2.6.4`（编译基线），运行期服务端入口只使用既有 API 并兼容旧宿主（2.0.10 … 2.5.1 实测；2.0 起宿主包族已迁 `@opencode/*` 新 scope；版本基线以 `docs/opencode-v2-compatibility.md` 为准）。
+`opencode-oceanus` 是基于 OpenCode v2（2.0 正式版）插件 API 的 TypeScript/Bun 插件，当前包版本为 `1.4.3`。它注册 Oceanus 编排器、Sisyphus 六阶段工作流、专家 agents、内置 skills、工具、运行时 hooks、外部代码检索技能、TUI 入口、OpenCode Desktop GUI 设置页（contract 1.22）和自动更新能力。依赖 `@opencode/{plugin,schema}@2.6.4`（编译基线），运行期服务端入口只使用既有 API 并兼容旧宿主（2.0.10 … 2.5.1 实测；2.0 起宿主包族已迁 `@opencode/*` 新 scope；版本基线以 `docs/opencode-v2-compatibility.md` 为准）。
 
 OpenCode 版本锁定、API 事实与验证边界集中记录在 [`docs/opencode-v2-compatibility.md`](docs/opencode-v2-compatibility.md)，变更 OpenCode 依赖或宿主 API 前必须先更新该文档。
 
@@ -19,7 +19,7 @@ OpenCode 版本锁定、API 事实与验证边界集中记录在 [`docs/opencode
 | `src/skills/` | 12 个内置 skill：通用检索 `code-intelligence`、`opencode-oceanus`、6 个 Sisyphus 阶段、`oceanus-debugging`、视觉分析（`clipboard-image-observer`）与浏览器操作/验证（`browser` 统一入口、`agent-browser` CLI 手册） |
 | `src/tools/` | 4 个核心工具（`ast_grep_search` / `ast_grep_replace` / `clipboard_image` / `oceanus_config_generate`） |
 | `src/hooks/` | 工具输入输出、循环、敏感读取与规划文档保护、图片处理保护 |
-| `src/config/` | Zod schema、配置加载、preset、默认值、路径与工具选择矩阵单一来源（`tool-matrix.ts`） |
+| `src/config/` | Zod schema、配置加载、preset、默认值与路径、工具选择矩阵单一来源（`tool-matrix.ts`）、`model-catalog.ts`（实时模型目录与最新模型选取）、`vendor-blueprints.ts`（旧宿主回退 blueprint） |
 | `src/runtime/` | 宿主桥接、setup 阶段编排（runOptionalStages）、workspace 解析与会话能力契约 |
 | `src/review/` | Oracle 审查场景注册表与 graded 协议（scenes / protocol） |
 | `src/smoke/` | ast-grep CLI 探测与 setup 接线 smoke 测试 |

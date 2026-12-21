@@ -15,13 +15,17 @@ import { buildClipboardImageTool } from './clipboard-image';
 import { buildOceanusConfigTool } from './oceanus-config';
 import { isToolEnabled, getToolConfig } from '../config/utils';
 import type { PluginConfig } from '../config/schema';
+import type { ModelCatalogLoader, ModelListProvider } from '../config/model-catalog';
 import { resolveWorkspaceRoot } from '../runtime/workspace';
 import type { ToolContextLike, ToolDefinition, ToolResult, ToolingContext } from '../runtime/types';
 
 /** 注册期可选依赖（测试注入）。 */
 export interface RegisterToolsOptions {
   logger?: (message: string, meta?: Record<string, unknown>) => void;
-
+  /** 当前 OpenCode 模型目录查询（兼容/测试注入；供 /oceanus-config 使用）。 */
+  listModels?: ModelListProvider;
+  /** 组合后的实时模型目录加载器（models.dev API + 宿主模型目录）。 */
+  loadCatalog?: ModelCatalogLoader;
 }
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -187,8 +191,12 @@ const TOOL_BUILDERS: ReadonlyArray<{
   },
   {
     name: 'oceanus_config_generate',
-    // 厂商 blueprint → 用户级 preset：/oceanus-config 对话流程的确定性写入端。
-    build: (_ctx, _config, _opts) => buildOceanusConfigTool(),
+    // 当前模型目录最新模型（或内置 blueprint 回退）→ 用户级 preset：/oceanus-config 的确定性写入端。
+    build: (_ctx, _config, opts) =>
+      buildOceanusConfigTool({
+        ...(opts.listModels ? { listModels: opts.listModels } : {}),
+        ...(opts.loadCatalog ? { loadCatalog: opts.loadCatalog } : {}),
+      }),
   },
 ];
 
